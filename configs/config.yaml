@@ -14,8 +14,6 @@ cohort:
   inclusion:
     require_sr: true
     sr_code: "SR"
-    # Note: In PTB-XL, rhythm codes often carry a value of 0.0 (unknown likelihood).
-    # Starting at 50 per protocol; terminal output will also compare against 0.
     sr_min_likelihood: 0
 
   exclusion:

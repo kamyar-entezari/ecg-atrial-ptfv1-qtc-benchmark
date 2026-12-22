@@ -84,7 +84,7 @@ def parse_noise_entry(raw: Any) -> dict[str, Any]:
             leads.add(tok_clean)
             continue
 
-        # تلاش برای باز کردن بازه لیدها مثل I-V1 یا II-AVR یا V1-V6
+        # Expand lead ranges such as I-V1, II-AVR, or V1-V6
         if "-" in tok_clean:
             parts = [p.strip() for p in tok_clean.split("-")]
             if len(parts) == 2 and parts[0] in LEAD_INDEX and parts[1] in LEAD_INDEX:
@@ -93,7 +93,7 @@ def parse_noise_entry(raw: Any) -> dict[str, Any]:
                 leads.update(LEAD_ORDER[lo : hi + 1])
                 continue
 
-        # تلاش برای استخراج نام لید داخل متن ترکیبی (مثلاً "I V1")
+        # Extract lead names embedded in composite tokens (e.g., "I V1")
         sub_matches = [m for m in re.findall(r"\b(?:AVR|AVL|AVF|III|II|I|V[1-6])\b", tok_clean)]
         if sub_matches:
             leads.update(sub_matches)
@@ -194,7 +194,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
         else:
             scp_df[col] = False
 
-    # ساخت lookupهای سریع از scp_statements.csv
+    # Build fast lookup structures from scp_statements.csv
     diag_codes_set = set(scp_df.index[scp_df["diagnostic"]])
     form_codes_set = set(scp_df.index[scp_df["form"]])
     rhythm_codes_set = set(scp_df.index[scp_df["rhythm"]])
@@ -212,7 +212,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     mi_class_name = str(aux_cfg["mi_diagnostic_class"]).strip().upper()
     mi_codes_set = {k for k, v in diag_class_map.items() if v.upper() == mi_class_name}
 
-    # 1. پارس scp_codes و چک وجود کدهای کلیدی در scp_statements
+    # 1. Parse scp_codes and verify key codes exist in scp_statements.csv
     sr_code = str(inc_cfg["sr_code"]).strip().upper()
     sr_min = float(inc_cfg["sr_min_likelihood"])
     mandatory_codes = [str(c).strip().upper() for c in exc_cfg["mandatory_codes"]]
@@ -292,7 +292,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     if unknown_code_counts:
         print(f"[WARNING] Unknown codes in scp_codes (not in scp_statements): {unknown_code_counts}")
 
-    # چاپ توزیع واقعی امتیازهای کلیدی (برای شفافیت کامل تله likelihood=0.0)
+    # Print empirical likelihood distributions (exposes the 0.0 rhythm-code convention)
     print("\n--- SCP LIKELIHOOD DISTRIBUTIONS (ALL RECORDS) ---")
     sr_scores = pd.Series([code_score(c, sr_code) for c in parsed_list], index=out.index)
     lao_scores = pd.Series([code_score(c, primary_code) for c in parsed_list], index=out.index)
@@ -313,7 +313,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
         mandatory_dist[c] = {"present_ge0": n_any, "present_ge50": n_ge50}
         print(f"  {c:6s}: present (>=0) = {n_any:5d} | >=50 = {n_ge50:5d}")
 
-    # 2. فلگ‌های ورود و خروج
+    # 2. Inclusion and mandatory exclusion flags
     out["is_sr_any"] = sr_scores.notna()
     out["is_sr_ge50"] = sr_scores >= 50.0
     out["is_sr_cfg"] = [has_code_ge(d, sr_code, sr_min) for d in parsed_list]
@@ -323,7 +323,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     excl_cols = [f"excl_{c.lower()}" for c in mandatory_codes]
     out["has_mandatory_exclusion"] = out[excl_cols].any(axis=1)
 
-    # کیفیت سیگنال (نویزها)
+    # Signal quality (noise metadata columns)
     noise_cols = qual_cfg["columns"]
     unparsed_noise_tokens: dict[str, dict[str, int]] = {}
     severe_cols: list[str] = []
@@ -372,7 +372,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     else:
         raise ValueError(f"Unsupported quality.mode: {qual_mode}")
 
-    # پرچم‌های حساسیت BBB و LVH/RVH (هرگونه حضور >=0 و نیز >=50 برای شفافیت)
+    # Sensitivity flags for BBB and LVH/RVH (both >=0 presence and >=50 likelihood)
     for c in complete_bbb_codes + incomplete_bbb_codes + [lvh_code, rvh_code]:
         out[f"has_{c.lower()}_any"] = [has_code_ge(d, c, 0.0) for d in parsed_list]
         out[f"has_{c.lower()}_ge50"] = [has_code_ge(d, c, 50.0) for d in parsed_list]
@@ -387,7 +387,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     out["is_rvh"] = out[f"has_{rvh_code.lower()}_any"]
     out["is_lvh_rvh"] = out["is_lvh"] | out["is_rvh"]
 
-    # 3. پاک‌سازی متادیتا (به‌خصوص ستون age)
+    # 3. Metadata cleaning (age and key integrity checks)
     print("\n--- METADATA CLEANING (AGE & KEYS) ---")
     age_raw = pd.to_numeric(out["age"], errors="coerce")
     topcode_thresh = float(meta_cfg["age_topcode_threshold"])
@@ -424,7 +424,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
         if col in out.columns:
             print(f"Missing in {col}: {int(out[col].isna().sum()):,}")
 
-    # چک نشتی patient_id بین strat_foldها
+    # Check patient_id leakage across strat_fold partitions
     out["strat_fold"] = pd.to_numeric(out["strat_fold"], errors="coerce")
     bad_folds = int(out["strat_fold"].isna().sum() + (~out["strat_fold"].isin(range(1, 11))).sum())
     patient_missing = int(out["patient_id"].isna().sum())
@@ -440,7 +440,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     if multi_fold_patients > 0:
         print("[WARNING] Some patient_id values span multiple strat_fold values (check leakage!).")
 
-    # 4. تعریف هدف اصلی، حساسیت و اهداف کمکی
+    # 4. Primary, sensitivity, and auxiliary target definitions
     out["y_primary_any"] = [int(has_code_ge(d, primary_code, 0.0)) for d in parsed_list]
     out["y_primary"] = [int(has_code_ge(d, primary_code, primary_min)) for d in parsed_list]
     out["y_primary_100"] = [int(has_code_ge(d, primary_code, primary_sens_min)) for d in parsed_list]
@@ -450,10 +450,10 @@ def build_cohort(cfg: dict[str, Any]) -> None:
         int(any(has_code_ge(d, code, aux_mi_min) for code in mi_codes_set))
         for d in parsed_list
     ]
-    # ادغام صریح با نام‌گذاری شفاف (هرگز جایگزین بی‌سروصدای y_primary نمی‌شود)
+    # Explicit composite label (never silently replaces y_primary)
     out["y_structural_remodeling"] = ((out["y_primary"] == 1) | (out["y_aux_lvh"] == 1)).astype(int)
 
-    # وجود AFIB در نوارهای دیگر همان بیمار (محاسبه‌شده روی کل دیتاست، بدون خودِ رکورد)
+    # AFIB in other ECGs from the same patient (computed across full dataset, excluding self)
     self_afib = pd.Series(
         [int(has_code_ge(d, aux_afib_code, aux_afib_min)) for d in parsed_list],
         index=out.index,
@@ -470,7 +470,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     else:
         out["y_aux_patient_afib"] = 0
 
-    # قیف فیلتر کردن کوهورت (Cohort Funnel)
+    # Cohort filtering funnel
     require_sr = bool(inc_cfg["require_sr"])
     mask_sr = out["is_sr_cfg"] if require_sr else pd.Series(True, index=out.index)
     mask_no_excl = ~out["has_mandatory_exclusion"]
@@ -514,7 +514,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     for k, v in funnel.items():
         print(f"  {k:46s}: {v:,}")
 
-    # جدول گیت ایمنی به‌تفکیک strat_fold 1..10 روی active_cohort
+    # Positive-count safety gate across strat_fold 1..10 on active_cohort
     gate_rows: list[dict[str, Any]] = []
     for f in range(1, 11):
         sub = primary_df.loc[primary_df["strat_fold"] == f]
@@ -570,7 +570,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
     print(f"\n--- POSITIVE-COUNT SAFETY GATE BY STRAT_FOLD (ACTIVE COHORT, quality.mode={qual_mode}) ---")
     print(gate_df_print.to_string(index=False))
 
-    # ارزیابی خودکار گیت fold 10
+    # Automated Fold 10 safety gate evaluation
     test_fold = int(gate_cfg["test_fold"])
     f10 = gate_df.loc[gate_df["strat_fold"] == test_fold].iloc[0]
     f10_pos = int(f10["y_primary_pos"])
@@ -611,7 +611,7 @@ def build_cohort(cfg: dict[str, Any]) -> None:
             f"y_structural_remodeling={int(f10['y_struct_remod_pos'])}"
         )
 
-    # ذخیره‌ی خروجی‌ها
+    # Save outputs
     all_out_path = processed_dir / paths_cfg["cohort_all_out"]
     primary_out_path = processed_dir / paths_cfg["cohort_primary_out"]
     gate_out_path = artifacts_dir / paths_cfg["gate_table_out"]
