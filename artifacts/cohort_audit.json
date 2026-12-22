@@ -1,0 +1,254 @@
+{
+  "config_snapshot": {
+    "paths": {
+      "ptbxl_dir": "data/raw/ptbxl",
+      "ptbxl_plus_dir": "data/raw/ptbxl_plus",
+      "processed_dir": "data/processed",
+      "artifacts_dir": "artifacts",
+      "ptbxl_database_csv": "ptbxl_database.csv",
+      "scp_statements_csv": "scp_statements.csv",
+      "cohort_all_out": "cohort_all_annotated.csv",
+      "cohort_primary_out": "cohort_primary.csv",
+      "gate_table_out": "cohort_gate_by_fold.csv",
+      "audit_json_out": "cohort_audit.json"
+    },
+    "cohort": {
+      "inclusion": {
+        "require_sr": true,
+        "sr_code": "SR",
+        "sr_min_likelihood": 0
+      },
+      "exclusion": {
+        "mandatory_codes": [
+          "AFIB",
+          "AFLT",
+          "SVARR",
+          "PACE",
+          "BIGU",
+          "TRIGU"
+        ],
+        "mandatory_min_likelihood": 0
+      },
+      "quality": {
+        "columns": [
+          "static_noise",
+          "burst_noise",
+          "baseline_drift",
+          "electrodes_problems"
+        ],
+        "mode": "severe_only",
+        "min_affected_leads_for_severe": 3,
+        "critical_leads": [
+          "V1",
+          "II",
+          "V5"
+        ],
+        "electrodes_any_is_severe": true,
+        "treat_unparsed_tokens_as_severe": false
+      },
+      "sensitivity_flags": {
+        "complete_bbb_codes": [
+          "CLBBB",
+          "CRBBB"
+        ],
+        "incomplete_bbb_codes": [
+          "ILBBB",
+          "IRBBB"
+        ],
+        "hypertrophy_lvh_code": "LVH",
+        "hypertrophy_rvh_code": "RVH",
+        "exclude_complete_bbb": false,
+        "exclude_incomplete_bbb": false,
+        "exclude_lvh_rvh": false,
+        "require_quality_ok": true
+      }
+    },
+    "metadata": {
+      "age_topcode_threshold": 89,
+      "age_clip_upper": 90
+    },
+    "targets": {
+      "primary_code": "LAO/LAE",
+      "primary_min_likelihood": 50,
+      "primary_sensitivity_likelihood": 100,
+      "auxiliary": {
+        "lvh_code": "LVH",
+        "lvh_min_likelihood": 50,
+        "mi_diagnostic_class": "MI",
+        "mi_min_likelihood": 50,
+        "patient_afib_code": "AFIB",
+        "patient_afib_min_likelihood": 0
+      },
+      "gate": {
+        "test_fold": 10,
+        "min_positives_pass": 40,
+        "min_positives_borderline": 30,
+        "reference_auroc_for_ci": 0.75
+      }
+    }
+  },
+  "dataset_summary": {
+    "total_records": 21799,
+    "total_scp_statements": 71,
+    "missing_key_codes_in_statements": [],
+    "unknown_scp_codes_found": {},
+    "mi_codes_mapped": [
+      "ALMI",
+      "AMI",
+      "ASMI",
+      "ILMI",
+      "IMI",
+      "INJAL",
+      "INJAS",
+      "INJIL",
+      "INJIN",
+      "INJLA",
+      "IPLMI",
+      "IPMI",
+      "LMI",
+      "PMI"
+    ]
+  },
+  "sr_score_distribution": {
+    "0.0": 16748,
+    "NaN": 5051
+  },
+  "lao_lae_score_distribution": {
+    "15.0": 1,
+    "35.0": 10,
+    "50.0": 94,
+    "80.0": 8,
+    "100.0": 313,
+    "NaN": 21373
+  },
+  "mandatory_exclusion_counts": {
+    "AFIB": {
+      "present_ge0": 1514,
+      "present_ge50": 48
+    },
+    "AFLT": {
+      "present_ge0": 73,
+      "present_ge50": 56
+    },
+    "SVARR": {
+      "present_ge0": 157,
+      "present_ge50": 0
+    },
+    "PACE": {
+      "present_ge0": 294,
+      "present_ge50": 287
+    },
+    "BIGU": {
+      "present_ge0": 82,
+      "present_ge50": 24
+    },
+    "TRIGU": {
+      "present_ge0": 20,
+      "present_ge50": 0
+    }
+  },
+  "unparsed_noise_tokens": {
+    "static_noise": {
+      "LEICHT": 60,
+      "STARK": 31,
+      "MITTEL": 79,
+      "NOISY RECORDING": 56,
+      "NOISE": 10,
+      "2": 1,
+      "3ES": 1,
+      "V&": 1
+    },
+    "burst_noise": {
+      "3": 4,
+      "6": 9,
+      "4": 2,
+      "5": 2,
+      "PACE": 1,
+      "2": 1,
+      "JA": 1
+    },
+    "baseline_drift": {
+      "V1V6": 1,
+      "2": 6,
+      "1": 1,
+      "5": 10,
+      "6": 18,
+      "3": 11,
+      "4": 10,
+      "DRIFT": 6,
+      "STARK": 3,
+      "V7": 1,
+      "NAPF": 1,
+      "V 4": 1,
+      "V": 1,
+      "V&": 1,
+      "STARKE DRIFT": 1
+    },
+    "electrodes_problems": {
+      "ELEKTRODEN VERTAUSCHT???": 1
+    }
+  },
+  "age_audit": {
+    "missing": 0,
+    "eq_300": 293,
+    "gt_topcode_threshold": 293,
+    "negative": 0,
+    "gt120_not300": 0,
+    "raw_describe": {
+      "count": 21799.0,
+      "mean": 62.76930134409835,
+      "std": 32.30881276601993,
+      "min": 2.0,
+      "1%": 18.0,
+      "5%": 27.0,
+      "50%": 62.0,
+      "95%": 85.0,
+      "99%": 300.0,
+      "max": 300.0
+    },
+    "clean_describe": {
+      "count": 21799.0,
+      "mean": 59.946694802513875,
+      "std": 17.0113842531602,
+      "min": 2.0,
+      "1%": 18.0,
+      "5%": 27.0,
+      "50%": 62.0,
+      "95%": 85.0,
+      "99%": 90.0,
+      "max": 90.0
+    }
+  },
+  "integrity": {
+    "bad_strat_fold": 0,
+    "missing_patient_id": 0,
+    "patients_in_multiple_folds": 0
+  },
+  "funnel": {
+    "total_records": 21799,
+    "after_sr_cfg": 16748,
+    "after_sr_any_reference": 16748,
+    "after_sr_cfg_and_no_mandatory_excl": 16692,
+    "after_sr_any_and_no_mandatory_excl_reference": 16692,
+    "base_with_quality_ok_no_severe": 13603,
+    "base_with_quality_ok_strict": 12911,
+    "base_no_complete_bbb": 15958,
+    "base_no_incomplete_bbb": 15815,
+    "base_no_lvh_rvh": 15084,
+    "base_no_bbb_no_lvh_rvh": 14417,
+    "active_cohort_final": 13603,
+    "active_cohort_y_primary_pos": 281,
+    "active_cohort_y_primary_100_pos": 197,
+    "base_sr_any_y_primary_pos_reference": 331
+  },
+  "gate_test_fold": {
+    "fold": 10,
+    "n_total": 1374,
+    "y_primary_pos": 25,
+    "y_primary_neg": 1349,
+    "verdict": "FAIL_LOW_POWER",
+    "reference_auroc": 0.75,
+    "approx_hanley_mcneil_se": 0.056957432396108426,
+    "approx_95ci_width": 0.22327313499274504
+  }
+}

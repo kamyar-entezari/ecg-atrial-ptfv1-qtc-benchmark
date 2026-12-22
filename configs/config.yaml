@@ -1,0 +1,90 @@
+paths:
+  ptbxl_dir: "data/raw/ptbxl"
+  ptbxl_plus_dir: "data/raw/ptbxl_plus"
+  processed_dir: "data/processed"
+  artifacts_dir: "artifacts"
+  ptbxl_database_csv: "ptbxl_database.csv"
+  scp_statements_csv: "scp_statements.csv"
+  cohort_all_out: "cohort_all_annotated.csv"
+  cohort_primary_out: "cohort_primary.csv"
+  gate_table_out: "cohort_gate_by_fold.csv"
+  audit_json_out: "cohort_audit.json"
+
+cohort:
+  inclusion:
+    require_sr: true
+    sr_code: "SR"
+    # Note: In PTB-XL, rhythm codes often carry a value of 0.0 (unknown likelihood).
+    # Starting at 50 per protocol; terminal output will also compare against 0.
+    sr_min_likelihood: 0
+
+  exclusion:
+    mandatory_codes:
+      - "AFIB"
+      - "AFLT"
+      - "SVARR"
+      - "PACE"
+      - "BIGU"
+      - "TRIGU"
+    # 0 means any presence in scp_codes (even with a value of 0.0) is excluded.
+    mandatory_min_likelihood: 0
+
+  quality:
+    columns:
+      - "static_noise"
+      - "burst_noise"
+      - "baseline_drift"
+      - "electrodes_problems"
+    # Quality filtering mode for the quality_ok column:
+    # "severe_only" -> only severe noise is rejected
+    # "strict_no_noise" -> any non-empty text in these 4 columns is rejected
+    mode: "severe_only"
+    # Noise is classified as severe if the number of affected leads is >= this value.
+    min_affected_leads_for_severe: 3
+    # Critical leads for PTFV1 (V1) and QTc (e.g., II); involvement counts as severe.
+    critical_leads:
+      - "V1"
+      - "II"
+      - "V5"
+    electrodes_any_is_severe: true
+    treat_unparsed_tokens_as_severe: false
+
+  sensitivity_flags:
+    complete_bbb_codes:
+      - "CLBBB"
+      - "CRBBB"
+    incomplete_bbb_codes:
+      - "ILBBB"
+      - "IRBBB"
+    hypertrophy_lvh_code: "LVH"
+    hypertrophy_rvh_code: "RVH"
+    # If true, these records are excluded from cohort_primary.csv.
+    # If false, flags are only created and reported in sensitivity analyses.
+    exclude_complete_bbb: false
+    exclude_incomplete_bbb: false
+    exclude_lvh_rvh: false
+    require_quality_ok: true
+
+metadata:
+  age_topcode_threshold: 89
+  age_clip_upper: 90
+
+targets:
+  primary_code: "LAO/LAE"
+  primary_min_likelihood: 50
+  primary_sensitivity_likelihood: 100
+
+  auxiliary:
+    lvh_code: "LVH"
+    lvh_min_likelihood: 50
+    mi_diagnostic_class: "MI"
+    mi_min_likelihood: 50
+    patient_afib_code: "AFIB"
+    # 0 means presence of AFIB in any other ECG from the same patient (even with likelihood=0.0).
+    patient_afib_min_likelihood: 0
+
+  gate:
+    test_fold: 10
+    min_positives_pass: 40
+    min_positives_borderline: 30
+    reference_auroc_for_ci: 0.75
