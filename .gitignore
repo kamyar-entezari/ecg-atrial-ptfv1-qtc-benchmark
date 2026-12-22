@@ -28,3 +28,13 @@ venv/
 .DS_Store
 Thumbs.db
 .env
+
+
+# Ignore heavy artifacts, keep lightweight summaries & audits
+artifacts/*
+!artifacts/cohort_gate_by_fold.csv
+!artifacts/cohort_audit.json
+!artifacts/preprocess_qc_summary.csv
+!artifacts/preprocess_audit.json
+!artifacts/features_summary.csv
+!artifacts/features_audit.json

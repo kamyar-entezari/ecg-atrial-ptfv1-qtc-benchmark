@@ -9,6 +9,15 @@ paths:
   cohort_primary_out: "cohort_primary.csv"
   gate_table_out: "cohort_gate_by_fold.csv"
   audit_json_out: "cohort_audit.json"
+  clean_signals_dir: "data/processed/signals_clean_uv"
+  rpeaks_npz_out: "data/processed/rpeaks_500hz.npz"
+  preprocess_qc_out: "data/processed/preprocess_qc.csv"
+  preprocess_summary_out: "artifacts/preprocess_qc_summary.csv"
+  preprocess_audit_out: "artifacts/preprocess_audit.json"
+  features_self_out: "data/processed/features_self.parquet"
+  beats_npz_out: "data/processed/beats_500hz.npz"
+  features_summary_out: "artifacts/features_summary.csv"
+  features_audit_out: "artifacts/features_audit.json"
 
 cohort:
   inclusion:
@@ -86,3 +95,124 @@ targets:
     min_positives_pass: 40
     min_positives_borderline: 30
     reference_auroc_for_ci: 0.75
+
+
+
+preprocess:
+  expected_fs: 500
+  expected_duration_sec: 10.0
+  target_leads:
+    - "I"
+    - "II"
+    - "III"
+    - "AVR"
+    - "AVL"
+    - "AVF"
+    - "V1"
+    - "V2"
+    - "V3"
+    - "V4"
+    - "V5"
+    - "V6"
+
+  # Priority method: "median_two_stage" (200 ms -> 101 samples, 600 ms -> 301 samples at 500 Hz)
+  # Faster alternative: "butter_highpass" (zero-phase Butterworth sosfiltfilt)
+  baseline_method: "median_two_stage"
+  median_stage1_ms: 200.0
+  median_stage2_ms: 600.0
+  hp_cutoff_hz: 0.5
+  hp_order: 2
+
+  # Branch A (measurement signal for PTFV1, P-wave, ST, QTc — kept in physical uV)
+  meas_lp_cutoff_hz: 40.0
+  meas_lp_order: 4
+  apply_notch_in_measurement: true
+
+  # Branch B (temporary 0.5-100 Hz + 50 Hz notch strictly for R-peak detection; not saved)
+  rpeak_bp_low_hz: 0.5
+  rpeak_bp_high_hz: 100.0
+  rpeak_bp_order: 3
+  notch_freq_hz: 50.0
+  notch_q: 30.0
+  rpeak_method: "neurokit"
+  use_rms_fallback: true
+  rms_leads:
+    - "I"
+    - "II"
+    - "V1"
+    - "V2"
+    - "V3"
+    - "V4"
+    - "V5"
+    - "V6"
+
+  # Automated per-record QC (logged with explicit reason codes, never silently dropped)
+  qc:
+    leads:
+      - "II"
+      - "V1"
+      - "V5"
+    flatline_std_uv: 5.0
+    max_abs_uv: 5000.0
+    min_valid_beats: 6
+    rr_tolerance_frac: 0.20
+    hr_min_bpm: 30.0
+    hr_max_bpm: 240.0
+    beat_pre_ms: 350.0
+    beat_post_ms: 600.0
+
+  # Execution settings
+  save_clean_signals: true
+  max_workers: 8
+
+
+features:
+  beat_pre_ms: 350.0
+  beat_post_ms: 600.0
+  rr_tolerance_frac: 0.20
+  min_beat_left_ms: 300.0
+  min_beat_qrs_corr: 0.70
+  min_beats_after_corr: 3
+
+  # Global P-wave RMS energy uses I, II, V1, V2 (captures atrial frontal + anterior-posterior force)
+  global_p_leads:
+    - "I"
+    - "II"
+    - "V1"
+    - "V2"
+  # Global QRS/T spatial velocity & RMS use the 8 independent leads
+  global_qt_leads:
+    - "I"
+    - "II"
+    - "V1"
+    - "V2"
+    - "V3"
+    - "V4"
+    - "V5"
+    - "V6"
+
+  # NeuroKit2 DWT delineation on tiled median beat for II, V1, V5
+  run_dwt: true
+  dwt_leads:
+    - "II"
+    - "V1"
+    - "V5"
+  dwt_gap_ms: 250.0
+  dwt_ramp_ms: 30.0
+
+  # Physiological validation thresholds
+  min_p_env_amp_uv: 15.0
+  min_p_dur_ms: 36.0
+  max_p_dur_ms: 220.0
+  min_t_env_amp_uv: 25.0
+  min_t_lead_amp_uv: 20.0
+  min_qt_ms: 240.0
+  max_qt_ms: 650.0
+
+  # P-wave dispersion clean-lead criteria
+  p_disp_min_amp_uv: 20.0
+  p_disp_min_snr: 3.0
+  p_disp_min_leads: 6
+
+  # Parallel execution
+  max_workers: 8

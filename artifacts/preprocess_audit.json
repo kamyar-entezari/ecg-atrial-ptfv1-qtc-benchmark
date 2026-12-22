@@ -1,0 +1,95 @@
+{
+  "config_snapshot": {
+    "expected_fs": 500,
+    "expected_duration_sec": 10.0,
+    "target_leads": [
+      "I",
+      "II",
+      "III",
+      "AVR",
+      "AVL",
+      "AVF",
+      "V1",
+      "V2",
+      "V3",
+      "V4",
+      "V5",
+      "V6"
+    ],
+    "baseline_method": "median_two_stage",
+    "median_stage1_ms": 200.0,
+    "median_stage2_ms": 600.0,
+    "hp_cutoff_hz": 0.5,
+    "hp_order": 2,
+    "meas_lp_cutoff_hz": 40.0,
+    "meas_lp_order": 4,
+    "apply_notch_in_measurement": true,
+    "rpeak_bp_low_hz": 0.5,
+    "rpeak_bp_high_hz": 100.0,
+    "rpeak_bp_order": 3,
+    "notch_freq_hz": 50.0,
+    "notch_q": 30.0,
+    "rpeak_method": "neurokit",
+    "use_rms_fallback": true,
+    "rms_leads": [
+      "I",
+      "II",
+      "V1",
+      "V2",
+      "V3",
+      "V4",
+      "V5",
+      "V6"
+    ],
+    "qc": {
+      "leads": [
+        "II",
+        "V1",
+        "V5"
+      ],
+      "flatline_std_uv": 5.0,
+      "max_abs_uv": 5000.0,
+      "min_valid_beats": 6,
+      "rr_tolerance_frac": 0.2,
+      "hr_min_bpm": 30.0,
+      "hr_max_bpm": 240.0,
+      "beat_pre_ms": 350.0,
+      "beat_post_ms": 600.0
+    },
+    "save_clean_signals": true,
+    "max_workers": 8
+  },
+  "elapsed_sec": 41.85,
+  "workers": 8,
+  "totals": {
+    "n_in": 13603,
+    "n_pass": 13377,
+    "n_fail": 226,
+    "pass_pct": 98.34,
+    "y_primary_in": 281,
+    "y_primary_pass": 269
+  },
+  "reason_counts_multilabel": {
+    "TOO_FEW_VALID_BEATS": 206,
+    "EXTREME_AMP_V5": 16,
+    "EXTREME_AMP_V1": 4
+  },
+  "rpeak_source_counts": {
+    "II": 13360,
+    "RMS_FALLBACK": 243
+  },
+  "unit_sanity": {
+    "source_units_seen": {
+      "mV": 13377
+    },
+    "p2p_II_clean_uv_percentiles": {
+      "p05": 493.34,
+      "p50": 961.09,
+      "p95": 1763.35
+    },
+    "std_uv_V1_median": 139.32,
+    "hr_bpm_median": 70.59,
+    "n_beats_rr_ok_median": 11.0,
+    "n_beats_window_ok_lt6": 88
+  }
+}
