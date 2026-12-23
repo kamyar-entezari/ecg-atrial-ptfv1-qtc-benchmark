@@ -28,6 +28,9 @@ paths:
   tabular_preds_prefix: "data/processed/tabular_preds"
   tabular_figures_dir: "figures"
   tabular_artifacts_dir: "artifacts"
+  seq_preds_prefix: "data/processed/seq_preds"
+  seq_artifacts_dir: "artifacts"
+  seq_figures_dir: "figures"
 
 cohort:
   inclusion:
@@ -711,3 +714,37 @@ tabular:
   mlp_dropout: 0.35
   mlp_hidden_dim: 64
   blend_require_strict_gain: true   # Accept Blend only if it improves OOF AUROC or LogLoss cleanly
+
+
+seq:
+  seeds: [42, 102, 202]
+  p_roi_start_idx: 0          # -350 ms at 500 Hz (pre_samples=175); avoids clipping min p_on_idx=4 (-342 ms)
+  p_roi_end_idx: 168          # -14 ms at 500 Hz; clears max p_off_idx=163 (-24 ms)
+  pos_weight_mode: "sqrt"     # "sqrt" = sqrt(neg/pos) for calibration/stability, or "full" = neg/pos
+  lr: 0.001
+  weight_decay: 0.01
+  batch_size_beat: 128
+  batch_size_10s: 64
+  max_epochs_beat: 45
+  max_epochs_10s: 32
+  patience_beat: 10
+  patience_10s: 8
+  dropout: 0.30
+  aux_weights:
+    y_primary: 0.25
+    y_aux_lvh: 0.25
+    y_aux_mi: 0.25
+    y_aux_sttc: 0.20
+    age_z: 0.15
+  aug:
+    noise_uv_min: 5.0
+    noise_uv_max: 15.0
+    drift_uv_min: 5.0
+    drift_uv_max: 20.0
+    drift_freq_min_hz: 0.10
+    drift_freq_max_hz: 0.30
+    shift_ms: 10.0
+    scale_min: 0.90
+    scale_max: 1.10
+    lead_drop_prob: 0.25
+  hybrid_pca_dim: 8

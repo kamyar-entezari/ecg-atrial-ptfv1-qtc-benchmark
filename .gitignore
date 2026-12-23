@@ -48,3 +48,5 @@ artifacts/*
 !artifacts/tabular_odds_ratios_*.csv
 !artifacts/tabular_paired_delong_*.csv
 !artifacts/tabular_audit_*.json
+!artifacts/seq_*.csv
+!artifacts/seq_audit_*.json

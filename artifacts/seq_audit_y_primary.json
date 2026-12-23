@@ -1,0 +1,77 @@
+{
+  "target": "y_primary",
+  "fold10_touched": false,
+  "early_stopping_protocol": "Inner rotating fold es_fold=(val_fold % 8) + 1 inside Folds 1-8; Fold 9 never touched during training or ES.",
+  "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "bf16": true,
+  "seeds": [
+    42,
+    102,
+    202
+  ],
+  "p_wave_roi_audit": {
+    "pre_samples": 175,
+    "p_roi_start_idx": 0,
+    "p_roi_end_idx": 168,
+    "p_roi_ms": [
+      -350,
+      -14
+    ],
+    "old_320_20_clipped_pon_f18": 10,
+    "old_320_20_clipped_poff_f18": 0,
+    "active_roi_clipped_pon_f18": 0,
+    "active_roi_clipped_poff_f18": 0,
+    "p_on_min_max_f18": [
+      4,
+      138
+    ],
+    "p_off_min_max_f18": [
+      44,
+      163
+    ],
+    "n_valid_p_f18": 10705
+  },
+  "tabular_refs": {
+    "FS4_best": {
+      "label": "XGBoost",
+      "auroc": 0.9028,
+      "auprc": 0.2023
+    },
+    "FS5_best": {
+      "label": "LogReg_Spline",
+      "auroc": 0.9191,
+      "auprc": 0.246
+    }
+  },
+  "platt_oof_to_f9_params": {
+    "d1_st": {
+      "coef": 0.9493939881662952,
+      "intercept": -1.795257545191882
+    },
+    "d1_mt": {
+      "coef": 0.868886419813258,
+      "intercept": -1.7519789631594516
+    },
+    "d1_a7": {
+      "coef": 0.8404946954519126,
+      "intercept": -1.7474971182996646
+    },
+    "d2_cnn": {
+      "coef": 0.7511557581020262,
+      "intercept": -2.1046263266723346
+    },
+    "d2_conf": {
+      "coef": 0.734151414332543,
+      "intercept": -2.156223154070326
+    },
+    "d2_xlead": {
+      "coef": 0.7742321385929857,
+      "intercept": -2.1246436545296095
+    },
+    "d3_10s": {
+      "coef": 0.7770437488847572,
+      "intercept": -1.933697259534253
+    }
+  },
+  "runtime_sec": 4740.6
+}

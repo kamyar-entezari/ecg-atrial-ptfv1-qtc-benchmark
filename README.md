@@ -1,10 +1,10 @@
-# ECG Atrial PTFV1 & QTc Benchmark (`v0.7.0`)
+# ECG Atrial PTFV1 & QTc Benchmark (`v0.8.0`)
 
 500 Hz 12-lead ECG pipeline for extracting P-wave terminal force in V1 (PTFV1), atrial conduction metrics, and Hodges QTc, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms, and leakage-controlled tabular and sequence models.
 
 ![PTFV1 Hero Figure](figures/hero_ptfv1_agreement.png)
 
-**Status (`v0.7.0`):** Steps 1–7 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, anti-leakage/anti-overfit protocol verification, and full FS1–FS5 tabular model ladder across `y_primary`, `y_aux_lvh`, and `y_aux_mi`). Next: Step 8 deep sequence & hybrid 500 Hz models (`1D-SE-ResNet`, `CNN-Conformer`, `Hybrid`).
+**Status (`v0.8.0`):** Steps 1–8 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, anti-leakage/anti-overfit protocol verification, full FS1–FS5 tabular model ladder across 3 targets, and 500 Hz deep sequence & hybrid fusion models on `y_primary` and `y_aux_mi`). Next: Step 9 one-shot frozen Fold 10 evaluation, subgroup analysis (`no_lvh_rvh`, `no_bbb`, `y_primary_100`), calibration/DCA, and one-pager.
 
 ## Data Sources
 
@@ -171,7 +171,55 @@ Benchmarked five nested feature sets—**FS1** (`PTFV1` continuous + `>4000`/`>5
 
 *Key cross-target takeaways: (1) Sample-size vs. capacity scaling behaved cleanly—linear/spline matched trees on `y_primary` (`219` pos), trees won significantly on `y_aux_lvh` (`769` pos, `+0.0083`), and trees + MLP surged by `+0.043–0.047 AUROC` / `+0.105 AUPRC` on `y_aux_mi` (`1,789` pos). (2) Only `1/66` models tripped `overfit_flag` (`y_aux_mi | FS4 | LightGBM`, `Gap = +0.0824`), and `Simple Blend` was rejected on all 3 targets. (3) `*` On `y_aux_lvh`, Track A's `+0.0263` lead over `FS5` was largely driven by `FS5`'s `S_Amp_V1`-only `Sokolow-Lyon` missing `QS` complexes in V1 (`Q_Amp_V1`), plus `Peguero`/`Tp-e` being Track A-only. (4) Both `FS4` (`0.8075`) and `FS5` (`0.8127`, `p = 0.229`) plateau on `y_aux_mi` because tabular intervals/voltages omit 12-lead Q/ST/T morphology—motivating Step 8 waveform models alongside closing the `0.0163 AUROC` (`0.060 AUPRC`) gap on `y_primary`.*
 
-## Reproduce (`v0.7.0`)
+## Step 8: 500 Hz Deep Sequence & Hybrid Fusion (`src/models_seq.py`)
+
+Trained on an `NVIDIA GeForce RTX 4050 Laptop GPU` (`6.44 GB VRAM`, `bf16` AMP, GPU-resident tensors) with ECG-specific train-only GPU augmentations (`±10 ms` replicate-padded shift, `0.90–1.10×` amplitude scaling, `5–15 µV` Gaussian noise, `0.10–0.30 Hz` sinusoidal drift, `p = 0.25` non-V1 lead dropout; zero vertical flip or time reversal) and **per-lead train-fold normalization** preserving physical `µV` scaling. Early stopping used an **inner rotating fold `es_fold = (val_fold % 8) + 1`** strictly inside Folds 1–8 (multi-task composite score across `target` + `LVH` + `MI` + `STTC` [`2,101` pos F1–8] + `age_z`), keeping **Fold 9 untouched during training/ES** and **Fold 10 strictly locked (`fold10_touched = False`, `fold_10.npy` never opened)**.
+
+- **P-ROI coverage audit (`Folds 1–8`):** Shifting the `D1` crop from `[-320, -20] ms` to **`[0:168]` (`[-350, -14] ms` at `500 Hz`)** eliminated all `P_on` clipping (`10 → 0`; `P_off` clipping `0`). Note: **`10,678 / 10,705` (`99.75%`)** Folds 1–8 ECGs have `qrs_on_idx < 168` (`median 154` / `-42 ms`, `p99.5 = 166`), yielding a **`28.0 ms` median early-QRS onset slice** inside `[0:168]`; `D1` therefore represents an **atrial + QRS-onset ROI** rather than pure isolated P-wave.
+
+![Step 8 Sequence vs Tabular Comparison](figures/seq_vs_tabular_comparison.png)
+
+### Primary Target (`y_primary` — `LAO/LAE`, `3` seeds `[42, 102, 202]`, `4,740.6s`)
+
+| Model | Params / Input | `OOF AUROC` (`Patient`) | `OOF AUPRC` | `Brier_c` (`ECE`) | `Train−CV Gap` | `F9 AUROC` (`AP`) |
+|---|---|---:|---:|---:|---:|---:|
+| `d1_st` (12L ROI, single-task) | `172K` / `12×168` | `0.8773` (`0.8809`) | `0.1916` | `0.0181` | `+0.0482` | `0.8573` (`0.1978`) |
+| `d1_a7` (7L atrial ROI, multi-task) | `172K` / `7×168` | `0.8825` (`0.8816`) | `0.2065` | `0.0179` | `+0.0627` | `0.8672` (`0.1973`) |
+| **`d1_mt` (12L ROI, multi-task) ⭐** | `173K` / `12×168` | **`0.8945`** (`0.8960`) | **`0.2067`** | `0.0179` (`0.0024`) | `+0.0561` | `0.8558` (`0.1981`) |
+| `d2_cnn` (beat DW-Sep CNN) | `32K` / `12×476` | `0.8008` (`0.8042`) | `0.1051` | `0.0192` | `+0.0749` | `0.8438` (`0.1425`) |
+| `d2_xlead` (Cross-Lead Attention) | `82K` / `12×476` | `0.8483` (`0.8528`) | `0.1252` | `0.0188` | `+0.0567` | `0.8629` (`0.1696`) |
+| `d2_conf` (beat CNN-Conformer) | `226K` / `12×476` | `0.8768` (`0.8796`) | `0.1752` | `0.0183` (`0.0020`) | `+0.0761` | `0.8771` (`0.2308`) |
+| `d3_10s` (10s raw, `250 Hz`) | `321K` / `12×2500` | `0.8591` (`0.8621`) | `0.1629` | `0.0185` (`0.0019`) | **`+0.1022`** `[OVERFIT]` | `0.8951` (`0.2009`) |
+| **`D4_Hybrid_LogReg_Logit` 🏆** | `28` (`FS4 + 3 OOF logits`) | **`0.9066`** (**`0.9106`**) | **`0.2232`** | `0.0178` (`0.0020`) | **`+0.0118`** | **`0.8893`** (`0.2882`) |
+| `D4_Hybrid_CatBoost_Logit` | `28` (`FS4 + 3 OOF logits`) | **`0.9067`** (`0.9092`) | `0.2201` | **`0.0177`** (`0.0019`) | `+0.0418` | `0.8798` (`0.3087`) |
+| *`D4_Hybrid_LogReg_PCA8_d1_mt`†* | *`33` (`FS4 + PCA8`)* | *`0.8791` (`0.8837`)* | *`0.1876`* | *`0.0184` (`0.0031`)* | *`+0.0334`* | *`0.8847` (`0.2640`)* |
+
+*Fixed-`C=0.01` logit-fusion ablation on `y_primary`: `FS4 + d1_mt` (`OOF = 0.9054`, `pt = 0.9092`, `AP = 0.2108`, `Gap = +0.0119`, `F9 = 0.8838`, `F9_AP = 0.2662`); `FS4 + d1_mt + d2_conf` (`0.9049`, `AP = 0.2151`, `F9 = 0.8868`); `FS4 + d1_mt + d2_conf + d3_10s` (`0.9060`, `pt = 0.9100`, `AP = 0.2201`, `Gap = +0.0132`, `F9 = 0.8902`, `F9_AP = 0.2801`).*
+
+- **Paired DeLong tests (`y_primary`, Folds 1–8 OOF):**
+  - Multi-task learning (`d1_mt vs d1_st`): **`+0.0172 [0.0043, 0.0301]`** (`p = 8.82e-3`).
+  - Full 12 leads vs. 7 atrial leads (`d1_mt vs d1_a7`): **`+0.0120 [0.0014, 0.0226]`** (`p = 0.0261`).
+  - Conformer on median beat (`d2_conf vs d2_cnn`): **`+0.0760 [0.0536, 0.0983]`** (`p = 2.68e-11`); cross-lead attention (`d2_xlead vs d2_cnn`): **`+0.0475`** (`p = 1.88e-7`). *(Part of `d2_conf`'s gain reflects higher capacity: `226K` vs. `32K` params.)*
+  - Pure DL vs. tabular: `d1_mt` matched `FS4 XGBoost` (`-0.0083`, `p = 0.2718`, higher `AUPRC` `0.2067 vs 0.2023`) while trailing `FS5` (`-0.0246`, `p = 2.55e-3`).
+  - **Hybrid Fusion (`D4_Hybrid_CatBoost_Logit`):** Beat `FS4 LogReg_Spline` (**`+0.0139`, `p = 0.0408`**) and best pure DL `d1_mt` (**`+0.0122`, `p = 0.0112`**), numerically edged `FS4 XGBoost` (`+0.0039`, `p = 0.4481`, `+0.0178–0.0209 AUPRC`), and **narrowed the Track A vs. commercial `FS5` ceiling gap to non-significance at α = 0.05** (`-0.0124 [-0.0250, 0.0002]`, `p = 0.0529`, down from `-0.0163`, `p = 8.30e-3`). `D4_Hybrid_LogReg_Logit` is preferred on Track A for its `~3.5×` tighter `Train−CV Gap` (`+0.0118` vs `+0.0418`), higher patient-level AUROC (`0.9106`), higher `OOF AUPRC` (`0.2232`), and top Fold 9 AUROC (`0.8893`).
+
+### High-Power Waveform Validation (`y_aux_mi` — `1,789` pos F1–8, `203` pos F9, `1` seed `42`, `956.0s`)
+
+| Model | `OOF AUROC` (`Patient`) | `OOF AUPRC` | `Brier_c` | `Train−CV Gap` | `F9 AUROC` (`AP`) | Gain vs. `FS5` Ceiling (`0.8127`) |
+|---|---:|---:|---:|---:|---:|---|
+| `d1_mt` (`12×168`, atrial + QRS-onset*) | `0.9256` (`0.9281`) | `0.7665` | `0.0714` | `+0.0291` | `0.9172` (`0.7502`) | `+0.1129` |
+| `d3_10s` (`12×2500`, `250 Hz` 10s) | `0.9447` (`0.9445`) | `0.8201` | `0.0614` | `+0.0414` | `0.9557` (`0.8400`) | `+0.1320` |
+| **`d2_conf` (`12×476`, CNN-Conformer)** | **`0.9554`** (`0.9546`) | **`0.8438`** | **`0.0561`** | `+0.0209` | **`0.9579`** (`0.8414`) | **`+0.1427`** (`p = 2.36e-158`) |
+| **`D4_Hybrid_LogReg_Logit` 🏆** | **`0.9589`** (`0.9588`) | **`0.8545`** | **`0.0549`** | **`+0.0018`** | **`0.9595`** | **`+0.1462`** (`p = 9.80e-182`) |
+| `D4_Hybrid_CatBoost_Logit` | `0.9585` (`0.9585`) | `0.8459` | `0.0553` | `+0.0064` | `0.9587` | `+0.1458` |
+| *`D4_Hybrid_LogReg_PCA8_d2_conf`†* | *`0.6427` (`0.6418`)* | *`0.2657`* | *`0.1375`* | *`+0.2965`* | *`0.9564`* | *Excluded (embedding rotation†)* |
+
+*On `y_aux_mi`, raw waveform modeling shattered Step 7's tabular plateau (`FS4 XGBoost 0.8075` / `FS5 LightGBM 0.8127`): `d2_conf` gained **`+0.1479` over `FS4`** (`p = 1.77e-169`) and `D4_Hybrid_LogReg_Logit` added another **`+0.0035` over `d2_conf`** (`p = 4.30e-4`; **`+0.1978` over `FS4 LogReg_Spline`**, `p = 3.46e-280`; **`+0.3339 AUPRC` vs `FS5 XGBoost`**). `*` `d1_mt` reached `0.9256` on `MI` (no label leakage; `F9 = 0.9172`) because `[0:168]` (`[-350, -14] ms`) overlaps early QRS onset in **`10,678 / 10,705` (`99.75%`)** Folds 1–8 ECGs (`qrs_on_idx` median `154` / `-42 ms`, `p99.5 = 166`; **`28.0 ms` median slice**), capturing pathologic **Q-wave onset** (and potentially prior T-wave tails at faster heart rates). `†` **Known PCA artifact (excluded from selection):** pooling penultimate embeddings from independently initialized per-fold networks mixes unaligned coordinate rotations across folds, degrading `OOF` (`y_primary: 0.8791`; `y_aux_mi: 0.6427`, `Gap = +0.2965`) while `Fold 9` averages all 8 models (`0.9564`). Supervised OOF **logit** fusion is rotation-invariant and unaffected.*
+
+- **Paired DeLong tests between waveform models (`y_aux_mi`, Folds 1–8 OOF):** `d2_conf vs d1_mt`: **`+0.0298 [0.0243, 0.0353]`** (`z = 10.671`, `p = 1.39e-26`); `d2_conf vs d3_10s`: **`+0.0107 [0.0064, 0.0149]`** (`z = 4.922`, `p = 8.56e-7`); `d3_10s vs d1_mt`: **`+0.0191 [0.0133, 0.0249]`** (`z = 6.469`, `p = 9.85e-11`). Even on high-power `MI`, the `500 Hz` aligned median beat (`d2_conf`) significantly outperformed the `250 Hz` 10 s raw signal (`d3_10s`).
+
+
+## Reproduce (`v0.8.0`)
 
 ```bash
 # Place PTB-XL in data/raw/ptbxl/ and PTB-XL+ in data/raw/ptbxl_plus/
@@ -184,9 +232,11 @@ python src/protocol.py --config configs/config.yaml
 python src/models_tabular.py --config configs/config.yaml --target y_primary --trials 30
 python src/models_tabular.py --config configs/config.yaml --target y_aux_lvh --trials 30
 python src/models_tabular.py --config configs/config.yaml --target y_aux_mi --trials 30
+python src/models_seq.py --config configs/config.yaml --target y_primary --seeds 3
+python src/models_seq.py --config configs/config.yaml --target y_aux_mi --models d1_mt,d2_conf,d3_10s --seeds 1
 ```
 
-Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), `tabular_preds_*.npz`, and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (`tabular_*`, `split_audit.json`, `shuffled_label_test.csv`, `agreement_*`) and `figures/` (`hero_ptfv1_agreement.png`, `tabular_ladder_ablation*.png`, `tabular_odds_ratios_fs4*.png`).
+Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), `tabular_preds_*.npz`, `seq_preds_*.npz`, and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (`seq_*`, `tabular_*`, `split_audit.json`, `shuffled_label_test.csv`, `agreement_*`) and `figures/` (`hero_ptfv1_agreement.png`, `tabular_*`, `seq_*`).
 
 ## Roadmap
 
@@ -196,13 +246,15 @@ Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_
 | 5 | Agreement vs. PTB-XL+ (Bland-Altman, ICC, top-10 outlier audit, fixes, Track B, hero figure) | Complete (`v0.5.0`) |
 | 6 | Anti-leakage & anti-overfit protocol (`src/protocol.py`, guards, shuffled-label tests) | Complete (`v0.6.0`) |
 | 7 | Tabular ladder (`FS1–FS5`: `Rule`, `LogReg/Spline`, `CatBoost`, `LGBM`, `XGB`, `ResMLP`, `Blend`) on `y_primary`, `y_aux_lvh`, `y_aux_mi` | Complete (`v0.7.0`) |
-| 8–10 | `1D-SE-ResNet`, `CNN-Conformer`, `Hybrid`, locked Fold 10 eval & one-pager | Next |
+| 8 | 500 Hz deep sequence & hybrid models (`d1_st/mt/a7`, `d2_cnn/conf/xlead`, `d3_10s`, `D4_Hybrid`) on `y_primary` & `y_aux_mi` | Complete (`v0.8.0`) |
+| 9–10 | One-shot frozen Fold 10 eval, subgroup checks, calibration/DCA & one-pager | Next |
 
 ## Open Checks & Limitations
 
 - `LAO/LAE` labels are PTB-XL ECG statements, not echo LAVI; Fold 10 (`23` post-QC positives) carries wide CIs.
 - Resolved in Step 5 (`v0.5.0`): `pre-P` vs `PR-base` PTFV1 reference (`pre-P` locked), `~11 ms` / `~27 ms` tangent `QT` / `QTc` gap (methodological tangent vs return-to-baseline; constant `~-27 ms` bias, `SD = 15.1–16.2 ms`, no offset added), and `40 Hz` LP softening check on `Sokolow-Lyon` (`bias = +48.8 / +62.8 µV`, `ICC = 0.871 / 0.864`).
 - Resolved in Step 7 (`v0.7.0`): nested-OOF Platt calibration cut `y_primary` Brier from `0.1247 → 0.0178–0.0183` (`ECE = 0.0014–0.0038`); compact matched `FS5` (`36` cols) avoided `1,532`-column `p >> n_pos` overfitting, though `FS5` `Sokolow-Lyon` (`S_Amp_V1`-only) understates `LVH` on `QS` patterns unless `Q_Amp_V1` is included (`0.843/0.837 → 0.903/0.902`).
+- Noted in Step 8 (`v0.8.0`): (1) `D1` crop `[0:168]` (`[-350, -14] ms`) removes all `P_on` clipping (`10 → 0`) but overlaps early QRS onset in `10,678 / 10,705` (`99.75%`) Folds 1–8 ECGs (`qrs_on_idx` median `154`, **`28.0 ms` median slice**), explaining `d1_mt`'s `0.9256` on `MI` via Q-wave onset; (2) cross-fold `PCA8` embedding fusion (`D4_Hybrid_LogReg_PCA8_*`) mixes unaligned fold rotations and is excluded in favor of rotation-invariant OOF logit fusion; (3) `d2_conf vs d2_cnn` confounds attention with parameter count (`226K` vs `32K`); (4) model checkpoints (`.pt`) were not cached, so Step 9 will retrain the frozen configs on Folds 1–8 once for locked Fold 10 scoring.
 - Still open for modeling/error analysis: elevated `p_macruz_index` (`2.04`) and `p_wave_dispersion_ms` (`54.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), rare `ST`-depression `T_pk` locks or U-wave `T_end` extensions on individual records, and Step 9 subgroup checks excluding `LVH/RVH` (`FS3 → FS4` gain on `y_primary` may partially reflect `25.6%` `LVH` co-occurrence).
 - Research benchmark only; not intended for clinical diagnosis or patient management.
 

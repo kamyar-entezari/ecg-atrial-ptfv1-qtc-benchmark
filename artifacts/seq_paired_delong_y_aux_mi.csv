@@ -1,0 +1,7 @@
+comparison,model_a,model_b,auc_a,auc_b,diff,ci_lo,ci_hi,z,p_value
+Best DL (d2_conf) vs FS4 Best (XGBoost),d2_conf,FS4_Best,0.9554,0.8075,0.1479,0.1374,0.1583,27.749,1.7738510496533494e-169
+Best DL (d2_conf) vs FS5 Ceiling (LightGBM),d2_conf,FS5_Best,0.9554,0.8127,0.1427,0.1323,0.1531,26.812,2.3577890518320197e-158
+Best Hybrid (D4_Hybrid_LogReg_Logit) vs FS4 LogReg_Spline,D4_Hybrid_LogReg_Logit,FS4_LogReg_Spline,0.9589,0.7611,0.1978,0.187,0.2087,35.768,3.4559014444079325e-280
+Best Hybrid (D4_Hybrid_LogReg_Logit) vs FS4 Best (XGBoost),D4_Hybrid_LogReg_Logit,FS4_Best,0.9589,0.8075,0.1514,0.1414,0.1614,29.71,5.758125469713524e-194
+Best Hybrid (D4_Hybrid_LogReg_Logit) vs FS5 Ceiling (LightGBM),D4_Hybrid_LogReg_Logit,FS5_Best,0.9589,0.8127,0.1462,0.1362,0.1562,28.747,9.796642321046943e-182
+Best Hybrid (D4_Hybrid_LogReg_Logit) vs Best DL (d2_conf),D4_Hybrid_LogReg_Logit,d2_conf,0.9589,0.9554,0.0035,0.0016,0.0055,3.521,0.0004299291358798063

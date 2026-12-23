@@ -1,0 +1,59 @@
+{
+  "target": "y_aux_mi",
+  "fold10_touched": false,
+  "early_stopping_protocol": "Inner rotating fold es_fold=(val_fold % 8) + 1 inside Folds 1-8; Fold 9 never touched during training or ES.",
+  "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "bf16": true,
+  "seeds": [
+    42
+  ],
+  "p_wave_roi_audit": {
+    "pre_samples": 175,
+    "p_roi_start_idx": 0,
+    "p_roi_end_idx": 168,
+    "p_roi_ms": [
+      -350,
+      -14
+    ],
+    "old_320_20_clipped_pon_f18": 10,
+    "old_320_20_clipped_poff_f18": 0,
+    "active_roi_clipped_pon_f18": 0,
+    "active_roi_clipped_poff_f18": 0,
+    "p_on_min_max_f18": [
+      4,
+      138
+    ],
+    "p_off_min_max_f18": [
+      44,
+      163
+    ],
+    "n_valid_p_f18": 10705
+  },
+  "tabular_refs": {
+    "FS4_best": {
+      "label": "XGBoost",
+      "auroc": 0.8075,
+      "auprc": 0.458
+    },
+    "FS5_best": {
+      "label": "LightGBM",
+      "auroc": 0.8127,
+      "auprc": 0.5143
+    }
+  },
+  "platt_oof_to_f9_params": {
+    "d1_mt": {
+      "coef": 0.8197672065419986,
+      "intercept": -0.45436585978392874
+    },
+    "d2_conf": {
+      "coef": 0.7571169136643366,
+      "intercept": -0.7275371772246396
+    },
+    "d3_10s": {
+      "coef": 0.6710522336656852,
+      "intercept": -0.6722467231745924
+    }
+  },
+  "runtime_sec": 956.0
+}
