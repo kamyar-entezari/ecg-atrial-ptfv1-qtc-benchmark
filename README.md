@@ -123,6 +123,8 @@ All downstream modeling (Steps 7–8) imports `src/protocol.py` as a single enfo
 | `Track_B` | `y_aux_mi` | `Linear` (`1,532` cols) | `0.5094` | `0.4610` | `0.7135–0.7363` |
 | `Track_B` | `y_aux_mi` | `ConstrainedHGB` (`k=40`) | `0.4966` | `0.5114` | `0.6430–0.6664` |
 
+> **Note on `15/40` outside classical 95% null CI:** `10/15` misses fell *below* the lower bound rather than systematically above `0.52`—driven mainly by high variance in `7B` (`12/24`, incl. `y_primary` with only `n_pos = 27` on Fold 9 where all `5` misses inverted to `0.2552–0.3626`) and `y_aux_mi` (`n_pos = 203`: `3` below `0.4236–0.4537`, `4` above `0.5535–0.6498`) due to correlated `X–y_true` structure violating the independent-score Wilcoxon null assumption—not leakage (`7A` mean CV AUROCs all sit at `0.4734–0.5320`).
+
 *All `7A` group means sit near chance (`0.4734–0.5320`; `y_aux_mi`: `0.4908–0.5094`). `15 / 40` runs fell outside the classical Wilcoxon 95% null CI (`3 / 16` in `7A`, `12 / 24` in `7B`), largely reflecting correlated `X–y_true` structure on Fold 9 (e.g., `repeat 2` flipped all four `y_primary` models down to `0.2552–0.3626`), not systematic leakage above `0.52`. High `train_shuf_auroc` flags two Step 7 regularization priorities: `ConstrainedHGB` on Track A (`219` positives) and `1,532`-column Track B linear models (`p >> n_pos`).*
 
 ## Reproduce (`v0.6.0`)
