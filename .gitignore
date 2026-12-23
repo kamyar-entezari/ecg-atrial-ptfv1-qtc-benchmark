@@ -56,3 +56,6 @@ artifacts/*
 !artifacts/xai_*.json
 !artifacts/xai_*.csv
 !artifacts/confounder_*.csv
+!figures/fig*.png
+!figures/fig*.svg
+!reports/one_pager.pdf

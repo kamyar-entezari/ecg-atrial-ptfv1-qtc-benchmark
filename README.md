@@ -1,10 +1,56 @@
-# ECG Atrial PTFV1 & QTc Benchmark (`v0.9.0`)
+# ECG Atrial PTFV1 & QTc Benchmark (`v1.0.0`)
 
-500 Hz 12-lead ECG pipeline for extracting P-wave terminal force in V1 (PTFV1), atrial conduction metrics, and Hodges QTc, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms, and leakage-controlled tabular and sequence models.
+500 Hz 12-lead ECG pipeline for extracting P-wave terminal force in V1 (**PTFV1**), atrial conduction metrics, and **Hodges QTc**, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms (`UNIG`, `12SL`, `ECGDeli`), and leakage-controlled tabular, deep sequence, and hybrid models.
 
-![PTFV1 Hero Figure](figures/hero_ptfv1_agreement.png)
+> **Research benchmark only** — not intended for clinical diagnosis or patient management. `LAO/LAE` labels in PTB-XL are ECG diagnostic statements, not echocardiographic left atrial volume index (`LAVI`).
 
-**Status (`v0.9.0`):** Steps 1–9 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, anti-leakage/anti-overfit protocol verification, FS1–FS5 tabular ladder across 3 targets, 500 Hz deep sequence & hybrid models, and **one-shot frozen Fold 10 evaluation**, Fold 9 calibration/DCA, confounder/subgroup audits, SHAP, V1 Grad-CAM/Integrated Gradients, and FP/FN error analysis). Next: Step 10 executive one-pager & `v1.0.0` portfolio release.
+📄 **[Download One-Page Executive Summary (`reports/one_pager.pdf`)](reports/one_pager.pdf)**
+
+![500 Hz V1 PTFV1 Anatomy & Integrated Gradients](figures/fig1_v1_ptfv1_anatomy.png)
+
+**Status (`v1.0.0`):** Steps 1–10 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, anti-leakage/anti-overfit protocol verification, FS1–FS5 tabular ladder across 3 targets, 500 Hz deep sequence & hybrid models, **one-shot frozen Fold 10 evaluation**, Fold 9 calibration/DCA, confounder/subgroup audits, SHAP, V1 Grad-CAM/Integrated Gradients, FP/FN error analysis, 300 DPI PNG + SVG publication figures, and 1-page A4 bilingual executive summary).
+
+![PTB-XL+ Agreement & PTFV1 Distribution](figures/fig2_ptbxl_plus_agreement.png)
+![Fold 10 Locked ROC, PR & SHAP](figures/fig3_benchmark_roc_shap.png)
+
+## Complete Model Comparison (`y_primary: LAO/LAE`)
+
+All models are trained strictly on **Folds 1–8** (`N = 10,705`, `n+ = 219`); deep sequence models use an inner rotating early-stopping fold (`es_fold = (val_fold % 8) + 1`) so **Fold 9** (`n+ = 27`, calibration only) and **Fold 10** (`n+ = 23`, locked test) never affect training or stopping. *Cells marked `—` were not scored on locked Fold 10 (only frozen representative models were unlocked once).*
+
+| Stage / Track | Model (Feature Set / Input) | `F1–8 OOF AUROC` (`Patient`) | `F1–8 AUPRC` | `Brier_cal` | `Train−CV Gap` | `F9 AUROC` | `Fold 10 AUROC [95% CI]` | `F10 AP` |
+|---|---|---:|---:|---:|---:|---:|---|---:|
+| Rule | `PTFV1 > 4000` (binary cutoff) | `0.7240` | — | — | — | — | *(Se 0.696 / Sp 0.592)* | — |
+| Rule | `PTFV1 > 5000` (binary cutoff) | `0.7448` | — | — | — | — | *(Se 0.565 / Sp 0.736)* | — |
+| Rule | `PTFV1_cont` (pre-P continuous) | `0.8023` | `0.1155` | — | — | `0.6703` | `0.6228 [0.4613–0.7799]` | `0.0663` |
+| Tab `FS1` (`3`) | `LogReg_L2` | `0.7999` | `0.1147` | `0.0192` | `+0.0012` | `0.6705` | — | — |
+| Tab `FS1` (`3`) | `LogReg_Spline` | `0.8130` (`0.8156`) | `0.1032` | `0.0191` | `+0.0042` | `0.7644` | — | — |
+| Tab `FS2` (`3`) | `LogReg_L2` | `0.8265` | `0.1139` | `0.0193` | `+0.0025` | `0.7341` | — | — |
+| Tab `FS2` (`3`) | `LogReg_Spline` | `0.8385` (`0.8408`) | `0.1077` | `0.0191` | `+0.0046` | `0.7923` | — | — |
+| Tab `FS3` (`14`) | `LogReg_Spline` | `0.8758` | `0.1830` | `0.0183` | `+0.0189` | `0.8288` | — | — |
+| Tab `FS3` (`14`) | `XGBoost` | `0.8876` (`0.8883`) | `0.1681` | `0.0183` | `+0.0639` | `0.8492` | — | — |
+| Tab `FS4` (`25`, A) | `LogReg_L2` | `0.8902` (`0.8954`) | `0.1991` | `0.0183` | `+0.0142` | `0.8743` | — | — |
+| Tab `FS4` (`25`, A) | `LogReg_Spline` | `0.8928` (`0.8976`) | `0.2019` | `0.0181` | `+0.0180` | `0.8828` | `0.8105 [0.7329–0.8797]` | `0.0942` |
+| Tab `FS4` (`25`, A) | `CatBoost` | `0.8970` (`0.8996`) | `0.1904` | `0.0180` | `+0.0552` | `0.8680` | `0.8113 [0.7327–0.8903]` | `0.0959` |
+| Tab `FS4` (`25`, A) | `LightGBM` | `0.9019` (`0.9052`) | `0.1938` | `0.0180` | `+0.0646` | `0.8714` | — | — |
+| Tab `FS4` (`25`, A) | `XGBoost` | `0.9028` (`0.9053`) | `0.2023` | `0.0178` | `+0.0738` | `0.8666` | `0.8105 [0.7277–0.8921]` | `0.1191` |
+| Tab `FS4` (`25`, A) | `ResTabularMLP` (GPU) | `0.8881` (`0.8901`) | `0.1834` | `0.0180` | `+0.0701` | `0.8606` | — | — |
+| Tab `FS4` (`25`, A) | `Simple Blend` *(rejected: 0.30 Spline + 0.70 XGB)* | `0.9029` | — | — | — | — | — | — |
+| Seq `D1` (`172K`) | `d1_st` (12L ROI, single-task) | `0.8773` (`0.8809`) | `0.1916` | `0.0181` | `+0.0482` | `0.8573` | — | — |
+| Seq `D1` (`172K`) | `d1_a7` (7L atrial ROI, multi-task) | `0.8825` (`0.8816`) | `0.2065` | `0.0179` | `+0.0627` | `0.8672` | — | — |
+| Seq `D1` (`173K`) | **`d1_mt`** (12L ROI, multi-task, 3 seeds)* | `0.8945` (`0.8960`) / `0.8875`* | `0.2067` / `0.1917`* | `0.0179` | `+0.0561` | `0.8558` / `0.8594`* | **`0.9123 [0.8694–0.9500]`** | **`0.1322`** |
+| Seq `D2` (`32K`) | `d2_cnn` (beat DW-Sep CNN) | `0.8008` (`0.8042`) | `0.1051` | `0.0192` | `+0.0749` | `0.8438` | — | — |
+| Seq `D2` (`82K`) | `d2_xlead` (Cross-Lead Attention) | `0.8483` (`0.8528`) | `0.1252` | `0.0188` | `+0.0567` | `0.8629` | — | — |
+| Seq `D2` (`226K`) | `d2_conf` (beat CNN-Conformer, 3 seeds)* | `0.8768` (`0.8796`) / `0.8789`* | `0.1752` / `0.1775`* | `0.0183` | `+0.0761` | `0.8771` / `0.8802`* | `0.8800 [0.8114–0.9377]` | `0.1298` |
+| Seq `D3` (`321K`) | `d3_10s` (10 s raw 250 Hz, 3 seeds)* | `0.8591` (`0.8621`) / `0.8587`* | `0.1629` / `0.1568`* | `0.0185` | **`+0.1022`** `[OVERFIT]` | `0.8951` / `0.8979`* | `0.8518 [0.7625–0.9262]` | `0.1306` |
+| Hybrid `D4` (`27`) | `D4_Hybrid_BeatOnly` (`FS4+d1+d2`) | `0.9042`* | `0.2177`* | — | — | — | `0.8590 [0.8018–0.9100]` | `0.1003` |
+| Hybrid `D4` (`28`) | **`D4_Hybrid_LogReg_Logit` ★** *(pre-reg)* | **`0.9066`** (`0.9106`) / `0.9045`* | **`0.2232`** / `0.2220`* | `0.0178` | **`+0.0118`** | `0.8893` / `0.8919`* | `0.8555 [0.7953–0.9089]` | `0.0999` |
+| Hybrid `D4` (`28`) | `D4_Hybrid_CatBoost_Logit` | **`0.9067`** (`0.9092`) / `0.9015`* | `0.2201` / `0.2160`* | `0.0177` | `+0.0418` | `0.8798` | `0.8830 [0.8329–0.9280]` | `0.1190` |
+| Hybrid `D4` (`33`) | `D4_Hybrid_LogReg_PCA8_d1_mt`† | `0.8791` (`0.8837`) | `0.1876` | `0.0184` | `+0.0334` | `0.8847` | — *(excluded†)* | — |
+| Ceil `FS5` (`36`, B) | `LogReg_L2` | `0.9189` | **`0.2625`** | `0.0175‡` | `+0.0117` | `0.8904` | — | — |
+| Ceil `FS5` (`36`, B) | **`LogReg_Spline`** *(Track B ceiling)* | **`0.9191`** (`0.9208`) | `0.2460` | `0.0175‡` | `+0.0136` | `0.8883` | `0.9216 [0.8796–0.9551]` | `0.1419` |
+| Ceil `FS5` (`36`, B) | `CatBoost` / `LightGBM` / `XGB` / `MLP` | `0.9138` / `0.9110` / `0.9157` / `0.9046` | `0.237` / `0.232` / `0.221` / `0.208` | `0.0174–0.0177` | `+0.050–0.070` | `0.8736–0.8858` | — | — |
+
+*`*` = Step 9 frozen retrain values (`±0.002–0.007` cuDNN drift vs. Step 8). `†` Excluded cross-fold `PCA8` rotation artifact (unaligned fold embeddings; supervised OOF logit fusion is rotation-invariant). `‡` Shared linear `FS5` `Brier_cal` reported in Step 7 summary (`0.0175`).*
 
 ## Data Sources
 
@@ -61,6 +107,8 @@
 ## Step 5: PTB-XL+ Agreement, Outlier Audit & Track B (`src/agreement.py`)
 
 Two-stage workflow: `--inspect` verified exact schemas, units (`feature_description.csv`), signs, and `ecg_id` overlap across `UNIG`, `12SL`, and `ECGDeli`; `--run` computed Pearson `r`, Spearman `ρ`, `MAE`, `RMSE`, Bland-Altman (`bias = self − ref`, `±1.96 SD_diff`, plus empirical 2.5–97.5% intervals and proportional bias), `ICC(2,1)` / `ICC(3,1)`, Cohen's `κ` at clinical cutoffs, and top-10 outlier plots. All audits and decisions run strictly on **Folds 1–8** (`n = 10,605–10,705`; Fold 9 logged separately in CSV; Fold 10 untouched).
+
+![PTFV1 Hero Figure](figures/hero_ptfv1_agreement.png)
 
 ### Agreement vs. PTB-XL+ & Inter-Commercial Ceiling (`Folds 1–8`, post-patch)
 
@@ -281,7 +329,26 @@ Unlocked **Fold 10 (`N = 1,352` ECGs, `1,242` patients; `y_primary = 23`, `y_aux
   - **Top 5 FPs** (`ecgs 16748, 19935, 20120, 20224, 7873`; `p_hat = 0.484–0.796`): older patients (`57–87` yrs) with extreme `PTFV1` (`9,594–18,740 µV·ms`) and heavy structural/conduction pathology (`3/5 BBB`, `2/5 MI`, `2/5 STTC`, `1/5 LVH`, `4/5` `QTc 437–475 ms`)—clinically plausible uncoded atrial remodeling/P-distortion rather than random noise.
   - **Top 5 FNs** (`ecgs 12692, 11020, 9063, 4167, 5289`; `p_hat = 0.008–0.013`): `ecg 12692` (`LVH+`) had `PTFV1 = 0.0` and `p_dur_global = 40 ms` (delineation miss), `ecg 5289` had low `PTFV1 = 2330` and `NaN` QTc, and `ecgs 11020, 9063, 4167` were female patients without LVH/BBB/MI/STTC carrying borderline `PTFV1` (`4077–5562 µV·ms`)—explaining why waveform-only `d1_mt` (`0.9123`) proved more resilient than delineation-dependent `FS4` (`0.8105`) on Fold 10.
 
-## Reproduce (`v0.9.0`)
+## Step 10: Publication Figures & Executive One-Pager (`scripts/`)
+
+- **`scripts/make_figures.py`:** Renders three publication-ready, colorblind-safe (Okabe-Ito) figures in both **300 DPI `.png`** and vector **`.svg`** directly from the cached Step 9 outputs (zero retraining):
+  - `figures/fig1_v1_ptfv1_anatomy.{png,svg}` — aligned `Lead II` and zoomed `Lead V1` median beats (Normal control vs. real `LAO/LAE+`), hatched terminal negative phase with $D_{\mathrm{neg}}$, $A_{\mathrm{neg}}$, and `PTFV1`, plus `d1_mt` OOF `|IG_V1|` heatmap strip.
+  - `figures/fig2_ptbxl_plus_agreement.{png,svg}` — Bland–Altman agreement (`PTFV1 negprod` & `QTc Hodges` vs. `12SL`, bias ± 1.96 SD, `r`, `ICC`, `MAE`) and horizontal violin/box distribution with `4000` / `5000 µV·ms` vertical cutoffs.
+  - `figures/fig3_benchmark_roc_shap.{png,svg}` — locked Fold 10 ROC with `PTFV1 > 4000 / 5000` points and paired DeLong p-values, Fold 10 PR + Fold 9 Platt calibration summary, and `FS4 XGBoost` OOF SHAP beeswarm.
+- **`scripts/make_one_pager.py`:** Builds `reports/one_pager.pdf` — a single-page A4 Persian/English executive summary designed for clinical collaboration review.
+
+## Repository Structure
+
+```text
+├── configs/config.yaml          # Central locked configuration
+├── src/                         # Steps 1–9 pipeline modules
+├── scripts/                     # make_figures.py, make_one_pager.py
+├── artifacts/                   # Tracked CSV/JSON audits, DeLong, SHAP, unlock log
+├── figures/                     # fig1–fig3 (300 DPI PNG + SVG) & diagnostic figures
+└── reports/one_pager.pdf        # 1-page A4 executive summary (Persian + English labels)
+```
+
+## Reproduce (`v1.0.0`)
 
 ```bash
 # Place PTB-XL in data/raw/ptbxl/ and PTB-XL+ in data/raw/ptbxl_plus/
@@ -297,9 +364,13 @@ python src/models_tabular.py --config configs/config.yaml --target y_aux_mi --tr
 python src/models_seq.py --config configs/config.yaml --target y_primary --seeds 3
 python src/models_seq.py --config configs/config.yaml --target y_aux_mi --models d1_mt,d2_conf,d3_10s --seeds 1
 python src/evaluate_final.py --config configs/config.yaml   # one-shot Fold 10 unlock (--plots-only reuses cache)
+python scripts/make_figures.py                              # exports fig1–fig3 (300 DPI PNG + SVG)
+python scripts/make_one_pager.py                            # exports reports/one_pager.pdf (1-page A4)
 ```
 
-Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), `tabular_preds_*.npz`, `seq_preds_*.npz`, `final_eval_cache/`, and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (`final_*`, `fold10_unlock_log.json`, `confounder_ptfv1_qtc.json`, `xai_*`, `seq_*`, `tabular_*`, `split_audit.json`, `shuffled_label_test.csv`, `agreement_*`) and `figures/` (`hero_ptfv1_agreement.png`, `tabular_*`, `seq_*`, `final_*`, `confounder_*`, `xai_*`).
+*Note: modules under `src/` use direct sibling imports (`import protocol as proto`, etc.), so run them as `python src/<script>.py` from the repository root (or set `PYTHONPATH=src` if invoking via `python -m`).*
+
+Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), `tabular_preds_*.npz`, `seq_preds_*.npz`, `final_eval_cache/`, and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (`final_*`, `fold10_unlock_log.json`, `confounder_ptfv1_qtc.json`, `xai_*`, `seq_*`, `tabular_*`, `split_audit.json`, `shuffled_label_test.csv`, `agreement_*`) and `figures/` (`fig1–fig3.{png,svg}`, `hero_ptfv1_agreement.png`, `tabular_*`, `seq_*`, `final_*`, `confounder_*`, `xai_*`).
 
 ## Roadmap
 
@@ -311,11 +382,11 @@ Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_
 | 7 | Tabular ladder (`FS1–FS5`: `Rule`, `LogReg/Spline`, `CatBoost`, `LGBM`, `XGB`, `ResMLP`, `Blend`) on `y_primary`, `y_aux_lvh`, `y_aux_mi` | Complete (`v0.7.0`) |
 | 8 | 500 Hz deep sequence & hybrid models (`d1_st/mt/a7`, `d2_cnn/conf/xlead`, `d3_10s`, `D4_Hybrid`) on `y_primary` & `y_aux_mi` | Complete (`v0.8.0`) |
 | 9 | One-shot frozen Fold 10 eval, 2,000-boot CIs, DeLong, Fold 9 Platt/DCA, confounders/subgroups, SHAP, V1 Grad-CAM/IG & FP/FN gallery | Complete (`v0.9.0`) |
-| 10 | Executive one-pager, final repo polish & `v1.0.0` release | Next |
+| 10 | 300 DPI PNG + SVG key figures (`fig1–fig3`), 1-page A4 PDF report & final `v1.0.0` README | Complete (`v1.0.0`) |
 
 ## Open Checks & Limitations
 
-- `LAO/LAE` labels are PTB-XL ECG statements, not echo LAVI; Fold 10 (`23` post-QC positives) carries wide CIs (`±0.05–0.08` AUROC) and should be interpreted alongside 8-fold CV (`219` positives) and high-power auxiliary targets (`LVH`, `MI`).
+- `LAO/LAE` labels are PTB-XL ECG statements, not echo `LAVI` or cardiac MRI; external clinical validation against echo-confirmed cohorts is required before any clinical consideration. Fold 10 (`23` post-QC positives) carries wide CIs (`±0.05–0.08` AUROC) and should be interpreted alongside 8-fold CV (`219` positives) and high-power auxiliary targets (`LVH`, `MI`).
 - Resolved in Step 5 (`v0.5.0`): `pre-P` vs `PR-base` PTFV1 reference (`pre-P` locked), `~11 ms` / `~27 ms` tangent `QT` / `QTc` gap (methodological tangent vs return-to-baseline; constant `~-27 ms` bias, `SD = 15.1–16.2 ms`, no offset added), and `40 Hz` LP softening check on `Sokolow-Lyon` (`bias = +48.8 / +62.8 µV`, `ICC = 0.871 / 0.864`).
 - Resolved in Step 7 (`v0.7.0`): nested-OOF Platt calibration cut `y_primary` Brier from `0.1247 → 0.0178–0.0183` (`ECE = 0.0014–0.0038`); compact matched `FS5` (`36` cols) avoided `1,532`-column `p >> n_pos` overfitting, though `FS5` `Sokolow-Lyon` (`S_Amp_V1`-only) understates `LVH` on `QS` patterns unless `Q_Amp_V1` is included (`0.843/0.837 → 0.903/0.902`).
 - Noted in Step 8 (`v0.8.0`): (1) `D1` crop `[0:168]` (`[-350, -14] ms`) removes all `P_on` clipping (`10 → 0`) but overlaps early QRS onset in `10,678 / 10,705` (`99.75%`) Folds 1–8 ECGs (`qrs_on_idx` median `154`, **`28.0 ms` median slice**), explaining `d1_mt`'s `0.9256` on `MI` via Q-wave onset; (2) cross-fold `PCA8` embedding fusion (`D4_Hybrid_LogReg_PCA8_*`) mixes unaligned fold rotations and is excluded in favor of rotation-invariant OOF logit fusion; (3) `d2_conf vs d2_cnn` confounds attention with parameter count (`226K` vs `32K`).
