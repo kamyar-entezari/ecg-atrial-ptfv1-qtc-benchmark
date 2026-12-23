@@ -41,3 +41,5 @@ artifacts/*
 !artifacts/agreement_metrics.csv
 !artifacts/agreement_audit.json
 !artifacts/agreement_outliers_top10.csv
+!artifacts/split_audit.json
+!artifacts/shuffled_label_test.csv

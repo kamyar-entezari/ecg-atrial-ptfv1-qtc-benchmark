@@ -23,6 +23,8 @@ paths:
   agreement_audit_out: "artifacts/agreement_audit.json"
   agreement_outliers_csv_out: "artifacts/agreement_outliers_top10.csv"
   hero_figure_out: "figures/hero_ptfv1_agreement.png"
+  split_audit_out: "artifacts/split_audit.json"
+  shuffled_test_out: "artifacts/shuffled_label_test.csv"
 
 cohort:
   inclusion:
@@ -661,3 +663,35 @@ agreement:
       scale: 1.0
       unit: "ms"
       ref_bounds: [240, 3000]
+
+
+
+protocol:
+  seed: 42
+  train_cv_folds: [1, 2, 3, 4, 5, 6, 7, 8]
+  val_fold: 9
+  test_fold: 10
+  primary_target: "y_primary"
+  aux_targets: ["y_aux_lvh", "y_aux_mi"]
+
+  # Imbalance strategy: SMOTE before splitting is strictly prohibited
+  allow_smote_before_split: false
+  imbalance_strategy: "class_weight_or_scale_pos_weight_plus_fold9_calibration"
+
+  # Anti-overfit & Optuna budget caps (strictly enforced on Folds 1-8 CV only)
+  optuna_max_trials: 35
+  optuna_hard_cap: 40
+  max_train_cv_gap_warn: 0.08
+  single_feature_leak_auc_warn: 0.95
+  tree_constraints:
+    max_depth: [2, 4]
+    min_child_samples: [30, 100]
+    subsample: [0.70, 0.85]
+    colsample_bytree: [0.60, 0.80]
+    reg_lambda: [5.0, 50.0]
+
+  # Shuffled-label sanity check & patient-level evaluation
+  shuffled_auc_bounds: [0.48, 0.52]
+  shuffled_n_repeats: 3
+  shuffled_targets: ["y_primary", "y_aux_mi"]
+  patient_eval_n_repeats: 100
