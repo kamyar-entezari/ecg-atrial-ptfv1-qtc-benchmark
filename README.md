@@ -1,10 +1,10 @@
-# ECG Atrial PTFV1 & QTc Benchmark (`v0.5.0`)
+# ECG Atrial PTFV1 & QTc Benchmark (`v0.6.0`)
 
 500 Hz 12-lead ECG pipeline for extracting P-wave terminal force in V1 (PTFV1), atrial conduction metrics, and Hodges QTc, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms, and leakage-controlled tabular and sequence models.
 
 ![PTFV1 Hero Figure](figures/hero_ptfv1_agreement.png)
 
-**Status (`v0.5.0`):** Steps 1–5 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, feature tables, PTB-XL+ agreement validation, Folds 1–8 outlier audit, and isolated Track B export). Next: Step 6 anti-leakage splits & tabular baseline ladder.
+**Status (`v0.6.0`):** Steps 1–6 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, and anti-leakage/anti-overfit protocol verification). Next: Step 7 tabular baseline ladder (`Rule`, `ElasticNet`, `CatBoost`, `LightGBM`, `XGBoost`).
 
 ## Data Sources
 
@@ -95,7 +95,37 @@ Two-stage workflow: `--inspect` verified exact schemas, units (`feature_descript
 - **Noise labels & `ECGDeli` audit:** `0/50` top outliers across all 5 audited plots carried `STARK`/`NOISY` flags (`QT/QTc` outliers also had `0` `BBB` and `0` `LVH/RVH`). `ECGDeli` showed inflated `*_Global` durations (`P_Dur_Global p50 = 198 ms`, `PR_Int_Global = 272 ms`, `QRS_Dur_Global = 160 ms`, `QT_Int_Global = 504 ms`) and inverted `S_Amp_V1` (`p50 = +0.05 mV` vs `-0.76 mV`), so it is restricted to lead-level/RR checks (`P_DurFull_II`, `QT_Int_II`/`V5`, `RR_Mean_Global`) and excluded from Track B.
 - **Strict Track A / Track B separation & hero figure:** **Track A** (`features_self.parquet`, raw-waveform features transferable to external hospital ECGs) stays isolated from **Track B** (`track_b_ptbxl_plus.parquet`, shape `(13377, 1544)`, `unig` + `12sl` `ref_*` columns only as tabular ceiling). `figures/hero_ptfv1_agreement.png` was switched from masked `PTFV1_classic_vs_UNIG` to unmasked `PTFV1_classic_vs_12SL_negprod` (Panel A: `ecg_id = 14399`, clean biphasic `LAO/LAE+`).
 
-## Reproduce (`v0.5.0`)
+## Step 6: Anti-Leakage & Anti-Overfit Protocol (`src/protocol.py`)
+
+All downstream modeling (Steps 7–8) imports `src/protocol.py` as a single enforced entry point rather than reading raw splits directly.
+
+- **Patient-grouped splits & Fold 10 lock:** Zero `patient_id` overlap asserted across `{1..8}`, `{9}`, and `{10}`, and pairwise inside `{1..8}`. `load_track()` drops Fold 10 by default (`include_test=True` requires an explicit non-empty `unlock_reason`).
+  - Folds 1–8 (CV): `10,705` ECGs, `9,856` patients (`692` multi-ECG) | `y_primary = 219`, `y_aux_lvh = 769`, `y_aux_mi = 1,789`.
+  - Fold 9 (Val / Calibration): `1,320` ECGs, `1,238` patients (`70` multi-ECG) | `y_primary = 27`, `y_aux_lvh = 93`, `y_aux_mi = 203`.
+  - Fold 10 (Locked Test): `1,352` ECGs, `1,242` patients (`[LOCKED]`; row/patient counts only checked).
+- **Feature isolation & per-fold Pipelines:** `LEAKAGE_BLACKLIST` blocks IDs, splits, labels, and label-derived flags (`Track A`: `31` clean core features, `0` missing; `Track B`: `1,532` `ref_*` + `age`/`sex` features). Sanitization (`±inf → NaN`), median imputation, `VarianceThreshold(0.0)`, scaling (`RobustScaler`/`StandardScaler`), and `SplineTransformer` fit strictly inside each fold's `sklearn.pipeline.Pipeline` (confirmed `imputer.statistics_` changed between Fold 1 and Fold 2: `True`).
+- **Imbalance, calibration & freedom limits:** SMOTE before splitting is disabled (`allow_smote_before_split: false`); models use `class_weight="balanced"` or per-fold `scale_pos_weight`, with post-hoc calibration restricted to Fold 9 (`Platt` for low-count `y_primary`). Tree guard rejects `max_depth > 4`, `min_child_samples < 30` (`min_child_weight < 5.0` for XGBoost), `subsample` outside `[0.70, 0.85]`, `colsample_bytree` outside `[0.60, 0.80]`, and `reg_lambda < 5.0`; Optuna is capped at `35` trials (hard cap `40`) on Folds 1–8 only. `sklearn 1.8` `l1_ratio=0.0` API replaces deprecated `penalty="l2"`.
+- **Sparse-aware proxy leakage scan (`F1–8`):** Initial scan flagged `ref_unig_QRS_NotchOn_V1` and `ref_unig_QRS_NotchPeak_V1` (`abs_auroc = 1.0`), verified as ultra-sparse (`56` non-null, `1` positive at `602.0` vs. negative max `586.0`). Requiring `n_pos ≥ 10` and `n_neg ≥ 10` cleared the false alarm (`0` cols `≥ 0.95` on `y_primary`).
+- **Protocol smoke CV (Track A, `y_primary`, fixed `L2 C=0.05` + splines — not model selection):** `Train AUROC (mean) = 0.9061`, `CV OOF AUROC = 0.8847` (fold mean `0.8857 ± 0.0209`), `Gap = +0.0214` (`overfit_flag: False`). ECG-level: `AUPRC = 0.1971`, `Brier (raw balanced) = 0.1247`. Patient-level (`n = 9,856`, 100-draw one-ECG-per-patient): `AUROC = 0.8902 [0.8827, 0.8966]`, `AUPRC = 0.2117`, `Brier = 0.1204`.
+
+### Shuffled-Label Sanity Tests (`artifacts/shuffled_label_test.csv`)
+
+`7A` shuffles `y` across Folds 1–8 before 8-fold CV (checks split/overlap leaks); `7B` fits on shuffled Folds 1–8 and scores true Fold 9. Track B linear uses `StandardScaler` + `±10` clipping (`C = 0.01`, `tol = 1e-3`, `max_iter = 300`) for solver convergence.
+
+| Track | Target | Model | `7A` mean CV `AUROC` | `7B` mean F9 `AUROC` | `train_shuf_auroc` (`y_primary` / `y_aux_mi`) |
+|---|---|---|---:|---:|---:|
+| `Track_A` | `y_primary` | `LinearSpline` | `0.4762` | `0.4955` | `0.5825–0.6032` |
+| `Track_A` | `y_primary` | `ConstrainedHGB` | `0.4928` | `0.4821` | `0.9304–0.9419` |
+| `Track_A` | `y_aux_mi` | `LinearSpline` | `0.5031` | `0.5654` | `0.5359–0.5433` |
+| `Track_A` | `y_aux_mi` | `ConstrainedHGB` | `0.4908` | `0.5256` | `0.7057–0.7265` |
+| `Track_B` | `y_primary` | `Linear` (`1,532` cols) | `0.4734` | `0.3531` | `0.9409–0.9585` |
+| `Track_B` | `y_primary` | `ConstrainedHGB` (`k=40`) | `0.5320` | `0.4005` | `0.8340–0.8860` |
+| `Track_B` | `y_aux_mi` | `Linear` (`1,532` cols) | `0.5094` | `0.4610` | `0.7135–0.7363` |
+| `Track_B` | `y_aux_mi` | `ConstrainedHGB` (`k=40`) | `0.4966` | `0.5114` | `0.6430–0.6664` |
+
+*All `7A` group means sit near chance (`0.4734–0.5320`; `y_aux_mi`: `0.4908–0.5094`). `15 / 40` runs fell outside the classical Wilcoxon 95% null CI (`3 / 16` in `7A`, `12 / 24` in `7B`), largely reflecting correlated `X–y_true` structure on Fold 9 (e.g., `repeat 2` flipped all four `y_primary` models down to `0.2552–0.3626`), not systematic leakage above `0.52`. High `train_shuf_auroc` flags two Step 7 regularization priorities: `ConstrainedHGB` on Track A (`219` positives) and `1,532`-column Track B linear models (`p >> n_pos`).*
+
+## Reproduce (`v0.6.0`)
 
 ```bash
 # Place PTB-XL in data/raw/ptbxl/ and PTB-XL+ in data/raw/ptbxl_plus/
@@ -104,9 +134,10 @@ python src/cohort.py --config configs/config.yaml
 python src/preprocess.py --config configs/config.yaml
 python src/features_ecg.py --config configs/config.yaml
 python src/agreement.py --run --config configs/config.yaml
+python src/protocol.py --config configs/config.yaml
 ```
 
-Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` and `figures/hero_ptfv1_agreement.png`.
+Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (incl. `split_audit.json`, `shuffled_label_test.csv`) and `figures/hero_ptfv1_agreement.png`.
 
 ## Roadmap
 
@@ -114,7 +145,8 @@ Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_
 |---|---|---|
 | 1–4 | Cohort audit, 500 Hz QC/filtering, median beats, PTFV1/IAB/QTc/LVH | Complete (`v0.3.0`) |
 | 5 | Agreement vs. PTB-XL+ (Bland-Altman, ICC, top-10 outlier audit, fixes, Track B, hero figure) | Complete (`v0.5.0`) |
-| 6–7 | Anti-leakage splits & tabular ladder (`Rule`, `ElasticNet`, `CatBoost`, `LGBM`, `XGB`) | Next |
+| 6 | Anti-leakage & anti-overfit protocol (`src/protocol.py`, guards, shuffled-label tests) | Complete (`v0.6.0`) |
+| 7 | Tabular ladder (`Rule`, `ElasticNet`, `CatBoost`, `LGBM`, `XGB`) on Track A vs Track B | Next |
 | 8–10 | `1D-SE-ResNet`, `CNN-Conformer`, `Hybrid`, locked Fold 10 eval & one-pager | Planned |
 
 ## Open Checks & Limitations
@@ -122,6 +154,7 @@ Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_
 - `LAO/LAE` labels are PTB-XL ECG statements, not echo LAVI; Fold 10 (`23` post-QC positives) carries wide CIs.
 - Resolved in Step 5 (`v0.5.0`): `pre-P` vs `PR-base` PTFV1 reference (`pre-P` locked), `~11 ms` / `~27 ms` tangent `QT` / `QTc` gap (methodological tangent vs return-to-baseline; constant `~-27 ms` bias, `SD = 15.1–16.2 ms`, no offset added), and `40 Hz` LP softening check on `Sokolow-Lyon` (`bias = +48.8 / +62.8 µV`, `ICC = 0.871 / 0.864`).
 - Still open for modeling/error analysis: elevated `p_macruz_index` (`2.04`) and `p_wave_dispersion_ms` (`54.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), and rare `ST`-depression `T_pk` locks or U-wave `T_end` extensions on individual records.
+- Step 7 modeling notes: raw `class_weight="balanced"` Brier (`0.1247`) is uncalibrated pending Fold 9 Platt scaling; Track B (`1,532` cols) benefits from a compact core subset alongside full regularized baselines to avoid `p >> n_pos` overfitting.
 - Research benchmark only; not intended for clinical diagnosis or patient management.
 
 ## License & Contact
