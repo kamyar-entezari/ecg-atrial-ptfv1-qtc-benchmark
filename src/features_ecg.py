@@ -194,6 +194,53 @@ def extract_median_beat(
         warnings.simplefilter("ignore")
         init_med = np.nanmedian(init_stack, axis=0)
 
+    # Pass 0: re-center if single-lead R-peak detection locked onto a P-wave/small deflection
+    # (8-lead spatial velocity peak >=60 ms from t=0 and >=4.0x the [-50,+50 ms] center peak).
+    sv_lo = max(0, pre_s - min(int(round(0.200 * fs)), int(round(0.45 * rr_samp))))
+    sv_hi = min(beat_len - 1, pre_s + min(int(round(0.220 * fs)), int(round(0.45 * rr_samp))))
+    c_lo = max(sv_lo, pre_s - int(round(0.050 * fs)))
+    c_hi = min(sv_hi, pre_s + int(round(0.050 * fs)) + 1)
+    if sv_hi > sv_lo + 10 and c_hi > c_lo + 2:
+        med_raw8 = init_med[indep_idx]
+        d8 = np.diff(med_raw8, axis=1)
+        d8_ok = np.all(np.isfinite(d8), axis=0)
+        sv_8 = np.where(d8_ok, np.sqrt(np.mean(np.nan_to_num(d8, nan=0.0) ** 2, axis=0)), 0.0)
+        sv_win = sv_8[sv_lo:sv_hi]
+        sv_ctr = float(np.max(sv_8[c_lo:c_hi]))
+        sv_pk_rel = int(np.argmax(sv_win))
+        sv_pk_idx = sv_lo + sv_pk_rel
+        sv_pk_val = float(sv_win[sv_pk_rel])
+        if abs(sv_pk_idx - pre_s) * dt_ms >= 60.0 and sv_pk_val >= 4.0 * max(sv_ctr, 1e-6):
+            snap_half = int(round(0.030 * fs))
+            s_lo = max(0, sv_pk_idx - snap_half)
+            s_hi = min(beat_len, sv_pk_idx + snap_half + 1)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                col_med = np.nan_to_num(np.nanmedian(med_raw8, axis=1, keepdims=True), nan=0.0)
+            seg = med_raw8[:, s_lo:s_hi]
+            seg_ok = np.all(np.isfinite(seg), axis=0)
+            if np.any(seg_ok):
+                rms_win = np.where(
+                    seg_ok,
+                    np.sqrt(np.mean((np.nan_to_num(seg, nan=0.0) - col_med) ** 2, axis=0)),
+                    -1.0,
+                )
+                shift = (s_lo + int(np.argmax(rms_win))) - pre_s
+            else:
+                shift = sv_pk_idx - pre_s
+            new_cands = [
+                p + shift
+                for p in candidates
+                if (p + shift) >= int(round(0.22 * fs))
+                and (p + shift + int(round(0.35 * fs))) < n_samples
+            ]
+            if len(new_cands) >= 2:
+                candidates = new_cands
+                init_stack = np.stack([_slice_beat(p) for p in candidates], axis=0)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    init_med = np.nanmedian(init_stack, axis=0)
+
     q_half = int(round(0.040 * fs))
     max_lag = int(round(0.020 * fs))
     q0 = pre_s - q_half
@@ -722,7 +769,7 @@ def extract_features_from_beat(
 
             env_base = float(np.percentile(p_env[p_search_lo:p_search_hi], 15))
             p_env_amp_uv = float(p_env[p_peak] - env_base)
-            thr_p_on = env_base + 0.08 * max(p_env_amp_uv, 0.0)
+            thr_p_on = env_base + 0.12 * max(p_env_amp_uv, 0.0)
 
             p_on = max(p_search_lo, p_peak - 60)
             run_min = float(p_env[p_peak])

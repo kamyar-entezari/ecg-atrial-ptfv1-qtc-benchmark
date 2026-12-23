@@ -18,6 +18,11 @@ paths:
   beats_npz_out: "data/processed/beats_500hz.npz"
   features_summary_out: "artifacts/features_summary.csv"
   features_audit_out: "artifacts/features_audit.json"
+  track_b_out: "data/processed/track_b_ptbxl_plus.parquet"
+  agreement_table_out: "artifacts/agreement_metrics.csv"
+  agreement_audit_out: "artifacts/agreement_audit.json"
+  agreement_outliers_csv_out: "artifacts/agreement_outliers_top10.csv"
+  hero_figure_out: "figures/hero_ptfv1_agreement.png"
 
 cohort:
   inclusion:
@@ -216,3 +221,443 @@ features:
 
   # Parallel execution
   max_workers: 8
+
+
+agreement:
+  ptbxl_plus_dir: "data/raw/ptbxl_plus"
+  primary_folds: [1, 2, 3, 4, 5, 6, 7, 8]
+  report_fold9_separately: true
+  top_k_outliers: 10
+  outlier_dir: "artifacts/outliers"
+  hero_comparison_name: "PTFV1_classic_vs_12SL_negprod"
+  hero_max_diff_filter: false
+
+  sources:
+    unig:
+      csv_path: "features/unig_features.csv"
+      id_col: "ecg_id"
+      enabled: true
+    "12sl":
+      csv_path: "features/12sl_features.csv"
+      id_col: "ecg_id"
+      enabled: true
+    ecgdeli:
+      csv_path: "features/ecgdeli_features.csv"
+      id_col: "ecg_id"
+      enabled: true
+
+  # Isolated Track B export (exclude ECGDeli due to inflated *_Global durations and S_Amp_V1 sign)
+  track_b_sources: ["unig", "12sl"]
+
+  comparisons:
+    # --- PTFV1 (direct P_Term_V1, pre-P vs PR-base, plus unmasked |P-_Amp_V1|*P-_Dur_V1) ---
+    - name: "PTFV1_classic_vs_UNIG"
+      source: "unig"
+      self_col: "ptfv1_classic_uv_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_Term_V1"
+      scale: 1000.0
+      unit: "uV*ms"
+      ref_bounds: [0, 60000]
+      audit_group: "atrial"
+      plot_outliers: true
+      cutoff_tests:
+        - { name: "ge_4000", self_ge: 4000, ref_ge: 4000 }
+        - { name: "ge_5000", self_ge: 5000, ref_ge: 5000 }
+
+    - name: "PTFV1_prbase_vs_UNIG"
+      source: "unig"
+      self_col: "ptfv1_classic_prbase_uv_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_Term_V1"
+      scale: 1000.0
+      unit: "uV*ms"
+      ref_bounds: [0, 60000]
+      cutoff_tests:
+        - { name: "ge_4000", self_ge: 4000, ref_ge: 4000 }
+        - { name: "ge_5000", self_ge: 5000, ref_ge: 5000 }
+
+    - name: "PTFV1_classic_vs_UNIG_negprod"
+      source: "unig"
+      self_col: "ptfv1_classic_uv_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "product_abs"
+      amp_col: "P-_Amp_V1"
+      amp_scale: 1000.0
+      dur_col: "P-_Dur_V1"
+      dur_scale: 1.0
+      unit: "uV*ms"
+      ref_bounds: [0, 60000]
+      cutoff_tests:
+        - { name: "ge_4000", self_ge: 4000, ref_ge: 4000 }
+        - { name: "ge_5000", self_ge: 5000, ref_ge: 5000 }
+
+    - name: "PTFV1_classic_vs_12SL"
+      source: "12sl"
+      self_col: "ptfv1_classic_uv_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_Term_V1"
+      scale: 1000.0
+      unit: "uV*ms"
+      ref_bounds: [0, 60000]
+      audit_group: "atrial"
+      plot_outliers: true
+      cutoff_tests:
+        - { name: "ge_4000", self_ge: 4000, ref_ge: 4000 }
+        - { name: "ge_5000", self_ge: 5000, ref_ge: 5000 }
+
+    - name: "PTFV1_prbase_vs_12SL"
+      source: "12sl"
+      self_col: "ptfv1_classic_prbase_uv_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_Term_V1"
+      scale: 1000.0
+      unit: "uV*ms"
+      ref_bounds: [0, 60000]
+      cutoff_tests:
+        - { name: "ge_4000", self_ge: 4000, ref_ge: 4000 }
+        - { name: "ge_5000", self_ge: 5000, ref_ge: 5000 }
+
+    - name: "PTFV1_classic_vs_12SL_negprod"
+      source: "12sl"
+      self_col: "ptfv1_classic_uv_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "product_abs"
+      amp_col: "P-_Amp_V1"
+      amp_scale: 1000.0
+      dur_col: "P-_Dur_V1"
+      dur_scale: 1.0
+      unit: "uV*ms"
+      ref_bounds: [0, 60000]
+      cutoff_tests:
+        - { name: "ge_4000", self_ge: 4000, ref_ge: 4000 }
+        - { name: "ge_5000", self_ge: 5000, ref_ge: 5000 }
+
+    # --- Decompose PTFV1 into duration (D_neg) and amplitude (A_neg) ---
+    - name: "Pneg_dur_V1_vs_UNIG"
+      source: "unig"
+      self_col: "ptfv1_neg_dur_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P-_Dur_V1"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [0, 300]
+
+    - name: "Pneg_amp_V1_vs_UNIG"
+      source: "unig"
+      self_col: "ptfv1_neg_amp_uv"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P-_Amp_V1"
+      scale: 1000.0
+      abs_value: true
+      unit: "uV"
+      ref_bounds: [0, 2500]
+
+    - name: "Pneg_dur_V1_vs_12SL"
+      source: "12sl"
+      self_col: "ptfv1_neg_dur_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P-_Dur_V1"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [0, 300]
+
+    - name: "Pneg_amp_V1_vs_12SL"
+      source: "12sl"
+      self_col: "ptfv1_neg_amp_uv"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P-_Amp_V1"
+      scale: 1000.0
+      abs_value: true
+      unit: "uV"
+      ref_bounds: [0, 2500]
+
+    # --- P-wave duration, amplitude & PR interval ---
+    - name: "P_dur_global_vs_UNIG"
+      source: "unig"
+      self_col: "p_dur_global_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_Dur_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [20, 320]
+      audit_group: "atrial"
+      plot_outliers: true
+
+    - name: "P_dur_global_vs_12SL"
+      source: "12sl"
+      self_col: "p_dur_global_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_Dur_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [20, 320]
+
+    - name: "P_dur_II_vs_UNIG"
+      source: "unig"
+      self_col: "p_dur_II_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_DurFull_II"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [20, 320]
+
+    - name: "P_dur_II_vs_ECGDeli"
+      source: "ecgdeli"
+      self_col: "p_dur_II_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_DurFull_II"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [20, 320]
+
+    - name: "P_amp_II_vs_UNIG"
+      source: "unig"
+      self_col: "p_amp_II_uv"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "P_Amp_II"
+      scale: 1000.0
+      unit: "uV"
+      ref_bounds: [-2000, 3000]
+
+    - name: "PR_interval_vs_UNIG"
+      source: "unig"
+      self_col: "pr_interval_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "PR_Int_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [40, 600]
+
+    - name: "PR_interval_vs_12SL"
+      source: "12sl"
+      self_col: "pr_interval_ms"
+      self_valid_col: "p_wave_valid"
+      mode: "direct"
+      ref_col: "PR_Int_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [40, 600]
+
+    # --- QRS duration & Sokolow-Lyon (tracks 40 Hz LP peak softening) ---
+    - name: "QRS_dur_vs_UNIG"
+      source: "unig"
+      self_col: "qrs_dur_ms"
+      self_valid_col: "qrs_valid"
+      mode: "direct"
+      ref_col: "QRS_Dur_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [20, 300]
+
+    - name: "QRS_dur_vs_12SL"
+      source: "12sl"
+      self_col: "qrs_dur_ms"
+      self_valid_col: "qrs_valid"
+      mode: "direct"
+      ref_col: "QRS_Dur_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [20, 300]
+
+    - name: "Sokolow_Lyon_vs_UNIG"
+      source: "unig"
+      self_col: "sokolow_lyon_uv"
+      self_valid_col: "qrs_valid"
+      mode: "sokolow_lyon"
+      sv1_col: "S_Amp_V1"
+      rv5_col: "R_Amp_V5"
+      rv6_col: "R_Amp_V6"
+      scale: 1000.0
+      unit: "uV"
+      ref_bounds: [0, 12000]
+
+    - name: "Sokolow_Lyon_vs_12SL"
+      source: "12sl"
+      self_col: "sokolow_lyon_uv"
+      self_valid_col: "qrs_valid"
+      mode: "sokolow_lyon"
+      sv1_col: "S_Amp_V1"
+      rv5_col: "R_Amp_V5"
+      rv6_col: "R_Amp_V6"
+      scale: 1000.0
+      unit: "uV"
+      ref_bounds: [0, 12000]
+
+    # --- Raw QT & QTc (Hodges primary + Fridericia/Bazett checks) ---
+    - name: "QT_global_vs_UNIG"
+      source: "unig"
+      self_col: "qt_global_ms"
+      self_valid_col: "qt_valid"
+      mode: "direct"
+      ref_col: "QT_Int_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [150, 850]
+      audit_group: "qt"
+      plot_outliers: true
+
+    - name: "QT_global_vs_12SL"
+      source: "12sl"
+      self_col: "qt_global_ms"
+      self_valid_col: "qt_valid"
+      mode: "direct"
+      ref_col: "QT_Int_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [150, 850]
+
+    - name: "QT_II_tan_vs_UNIG_II"
+      source: "unig"
+      self_col: "qt_II_ms"
+      self_valid_col: "qt_II_valid"
+      mode: "direct"
+      ref_col: "QT_Int_II"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [150, 850]
+
+    - name: "QT_II_dwt_vs_UNIG_II"
+      source: "unig"
+      self_col: "qt_II_dwt_ms"
+      self_valid_col: "qrs_valid"
+      mode: "direct"
+      ref_col: "QT_Int_II"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [150, 850]
+
+    - name: "QT_V5_dwt_vs_UNIG_V5"
+      source: "unig"
+      self_col: "qt_V5_dwt_ms"
+      self_valid_col: "qrs_valid"
+      mode: "direct"
+      ref_col: "QT_Int_V5"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [150, 850]
+
+    - name: "QT_II_dwt_vs_ECGDeli_II"
+      source: "ecgdeli"
+      self_col: "qt_II_dwt_ms"
+      self_valid_col: "qrs_valid"
+      mode: "direct"
+      ref_col: "QT_Int_II"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [150, 850]
+
+    - name: "QT_V5_dwt_vs_ECGDeli_V5"
+      source: "ecgdeli"
+      self_col: "qt_V5_dwt_ms"
+      self_valid_col: "qrs_valid"
+      mode: "direct"
+      ref_col: "QT_Int_V5"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [150, 850]
+
+    - name: "QTc_Hodges_vs_UNIG"
+      source: "unig"
+      self_col: "qtc_hodges_ms"
+      self_valid_col: "qt_valid"
+      mode: "direct"
+      ref_col: "QT_IntHodge_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [200, 850]
+      audit_group: "qt"
+      plot_outliers: true
+
+    - name: "QTc_Hodges_II_dwt_vs_UNIG"
+      source: "unig"
+      self_col: "qtc_hodges_II_dwt_ms"
+      self_valid_col: "qrs_valid"
+      mode: "direct"
+      ref_col: "QT_IntHodge_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [200, 850]
+
+    - name: "QTc_Hodges_vs_12SL_derived"
+      source: "12sl"
+      self_col: "qtc_hodges_ms"
+      self_valid_col: "qt_valid"
+      mode: "hodges_from_qt_hr"
+      qt_col: "QT_Int_Global"
+      qt_scale: 1.0
+      hr_col: "HR_Ventr_Global"
+      hr_scale: 1.0
+      unit: "ms"
+      ref_bounds: [200, 850]
+
+    - name: "QTc_Fridericia_vs_UNIG"
+      source: "unig"
+      self_col: "qtc_fridericia_ms"
+      self_valid_col: "qt_valid"
+      mode: "direct"
+      ref_col: "QT_IntFridericia_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [200, 850]
+
+    - name: "QTc_Bazett_vs_UNIG"
+      source: "unig"
+      self_col: "qtc_bazett_ms"
+      self_valid_col: "qt_valid"
+      mode: "direct"
+      ref_col: "QT_IntBazett_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [200, 850]
+
+    # --- Heart rate & mean RR ---
+    - name: "HR_vs_UNIG"
+      source: "unig"
+      self_col: "hr_bpm"
+      mode: "direct"
+      ref_col: "HR__Global"
+      scale: 1.0
+      unit: "bpm"
+      ref_bounds: [20, 250]
+
+    - name: "HR_vs_12SL"
+      source: "12sl"
+      self_col: "hr_bpm"
+      mode: "direct"
+      ref_col: "HR_Ventr_Global"
+      scale: 1.0
+      unit: "bpm"
+      ref_bounds: [20, 250]
+
+    - name: "RR_mean_vs_UNIG"
+      source: "unig"
+      self_col: "median_rr_ms"
+      mode: "direct"
+      ref_col: "RR_Mean_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [240, 3000]
+
+    - name: "RR_mean_vs_ECGDeli"
+      source: "ecgdeli"
+      self_col: "median_rr_ms"
+      mode: "direct"
+      ref_col: "RR_Mean_Global"
+      scale: 1.0
+      unit: "ms"
+      ref_bounds: [240, 3000]

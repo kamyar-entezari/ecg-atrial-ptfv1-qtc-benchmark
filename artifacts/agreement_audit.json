@@ -1,0 +1,135 @@
+{
+  "primary_folds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "top_k_outliers": 10,
+  "sources_loaded": [
+    "unig",
+    "12sl",
+    "ecgdeli"
+  ],
+  "track_b_sources": [
+    "unig",
+    "12sl"
+  ],
+  "cutoff_agreement_f18": [
+    {
+      "comparison": "PTFV1_classic_vs_UNIG",
+      "cutoff": "ge_4000",
+      "n": 10679,
+      "self_pos": 4277,
+      "ref_pos": 1510,
+      "pct_agree": 68.0,
+      "cohen_kappa": 0.2535
+    },
+    {
+      "comparison": "PTFV1_classic_vs_UNIG",
+      "cutoff": "ge_5000",
+      "n": 10679,
+      "self_pos": 3059,
+      "ref_pos": 841,
+      "pct_agree": 75.2,
+      "cohen_kappa": 0.2253
+    },
+    {
+      "comparison": "PTFV1_prbase_vs_UNIG",
+      "cutoff": "ge_4000",
+      "n": 10679,
+      "self_pos": 3751,
+      "ref_pos": 1510,
+      "pct_agree": 69.01,
+      "cohen_kappa": 0.2122
+    },
+    {
+      "comparison": "PTFV1_prbase_vs_UNIG",
+      "cutoff": "ge_5000",
+      "n": 10679,
+      "self_pos": 2752,
+      "ref_pos": 841,
+      "pct_agree": 75.87,
+      "cohen_kappa": 0.1844
+    },
+    {
+      "comparison": "PTFV1_classic_vs_UNIG_negprod",
+      "cutoff": "ge_4000",
+      "n": 10679,
+      "self_pos": 4277,
+      "ref_pos": 4788,
+      "pct_agree": 77.22,
+      "cohen_kappa": 0.5348
+    },
+    {
+      "comparison": "PTFV1_classic_vs_UNIG_negprod",
+      "cutoff": "ge_5000",
+      "n": 10679,
+      "self_pos": 3059,
+      "ref_pos": 3813,
+      "pct_agree": 77.32,
+      "cohen_kappa": 0.4833
+    },
+    {
+      "comparison": "PTFV1_classic_vs_12SL",
+      "cutoff": "ge_4000",
+      "n": 10680,
+      "self_pos": 4278,
+      "ref_pos": 1975,
+      "pct_agree": 74.04,
+      "cohen_kappa": 0.4063
+    },
+    {
+      "comparison": "PTFV1_classic_vs_12SL",
+      "cutoff": "ge_5000",
+      "n": 10680,
+      "self_pos": 3059,
+      "ref_pos": 1136,
+      "pct_agree": 78.62,
+      "cohen_kappa": 0.3559
+    },
+    {
+      "comparison": "PTFV1_prbase_vs_12SL",
+      "cutoff": "ge_4000",
+      "n": 10680,
+      "self_pos": 3752,
+      "ref_pos": 1975,
+      "pct_agree": 75.38,
+      "cohen_kappa": 0.3941
+    },
+    {
+      "comparison": "PTFV1_prbase_vs_12SL",
+      "cutoff": "ge_5000",
+      "n": 10680,
+      "self_pos": 2753,
+      "ref_pos": 1136,
+      "pct_agree": 79.65,
+      "cohen_kappa": 0.3422
+    },
+    {
+      "comparison": "PTFV1_classic_vs_12SL_negprod",
+      "cutoff": "ge_4000",
+      "n": 10680,
+      "self_pos": 4278,
+      "ref_pos": 3345,
+      "pct_agree": 81.23,
+      "cohen_kappa": 0.5944
+    },
+    {
+      "comparison": "PTFV1_classic_vs_12SL_negprod",
+      "cutoff": "ge_5000",
+      "n": 10680,
+      "self_pos": 3059,
+      "ref_pos": 2289,
+      "pct_agree": 83.58,
+      "cohen_kappa": 0.5655
+    }
+  ],
+  "hero_ecg_id": 14399,
+  "hero_comparison": "PTFV1_classic_vs_12SL_negprod",
+  "note": "Outlier audit strictly restricted to Folds 1-8 to keep Fold 10 locked."
+}

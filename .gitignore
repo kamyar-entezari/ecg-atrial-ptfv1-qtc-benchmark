@@ -38,3 +38,6 @@ artifacts/*
 !artifacts/preprocess_audit.json
 !artifacts/features_summary.csv
 !artifacts/features_audit.json
+!artifacts/agreement_metrics.csv
+!artifacts/agreement_audit.json
+!artifacts/agreement_outliers_top10.csv
