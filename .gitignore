@@ -50,3 +50,9 @@ artifacts/*
 !artifacts/tabular_audit_*.json
 !artifacts/seq_*.csv
 !artifacts/seq_audit_*.json
+!artifacts/final_*.csv
+!artifacts/final_*.json
+!artifacts/fold10_unlock_log.json
+!artifacts/xai_*.json
+!artifacts/xai_*.csv
+!artifacts/confounder_*.csv

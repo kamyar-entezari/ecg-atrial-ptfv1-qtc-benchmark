@@ -1,10 +1,10 @@
-# ECG Atrial PTFV1 & QTc Benchmark (`v0.8.0`)
+# ECG Atrial PTFV1 & QTc Benchmark (`v0.9.0`)
 
 500 Hz 12-lead ECG pipeline for extracting P-wave terminal force in V1 (PTFV1), atrial conduction metrics, and Hodges QTc, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms, and leakage-controlled tabular and sequence models.
 
 ![PTFV1 Hero Figure](figures/hero_ptfv1_agreement.png)
 
-**Status (`v0.8.0`):** Steps 1–8 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, anti-leakage/anti-overfit protocol verification, full FS1–FS5 tabular model ladder across 3 targets, and 500 Hz deep sequence & hybrid fusion models on `y_primary` and `y_aux_mi`). Next: Step 9 one-shot frozen Fold 10 evaluation, subgroup analysis (`no_lvh_rvh`, `no_bbb`, `y_primary_100`), calibration/DCA, and one-pager.
+**Status (`v0.9.0`):** Steps 1–9 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, anti-leakage/anti-overfit protocol verification, FS1–FS5 tabular ladder across 3 targets, 500 Hz deep sequence & hybrid models, and **one-shot frozen Fold 10 evaluation**, Fold 9 calibration/DCA, confounder/subgroup audits, SHAP, V1 Grad-CAM/Integrated Gradients, and FP/FN error analysis). Next: Step 10 executive one-pager & `v1.0.0` portfolio release.
 
 ## Data Sources
 
@@ -31,7 +31,7 @@
 - **Rhythm `0.0` encoding:** All `16,748` `SR` records carry likelihood `0.0` (`≥50` returns `0` rows). Gating exclusions at `≥50` misses `1,466` `AFIB` (`1,514` vs. `48`), all `157` `SVARR`, and all `20` `TRIGU` records, so rhythm gates use key presence (`≥0.0`).
 - **Fold 10 power gate (`FAIL_LOW_POWER`):** `25` positives pre-QC (`23` post-QC; Hanley-McNeil `SE = 0.0570` at `AUROC = 0.75`, 95% CI width `~0.2233` pre-QC). Reporting pairs **8-fold patient-grouped OOF CV (Folds 1–8, `219` post-QC positives)** with a **locked Fold 10 evaluation (`23`)** and auxiliary targets `y_aux_lvh` (`958`) and `y_aux_mi` (`2,218`).
 - **Auxiliary & excluded labels:** `y_aux_patient_afib` (`138`; `8` Fold 9, `23` Fold 10) is excluded (low counts, no temporal direction). `y_structural_remodeling` (`LAO/LAE | LVH`, `1,212` pre-QC, `116` Fold 10) is stored separately.
-- **Metadata & leakage:** `bad_strat_fold = 0`, `missing_patient_id = 0`, `patients_in_multiple_folds = 0`. `age` has `0` missing; `293` top-coded `300` values are clipped to `90` (`age_censored_90plus`, mean `62.77 → 59.95`, SD `32.31 → 17.01`, median `62.0`). `sex` (`0`: `11,354`; `1`: `10,445`) is complete; `height` (`14,825` missing) and `weight` (`12,378` missing) are dropped. `BBB` and `LVH/RVH` remain flagged (`25.6%`, `72/281` `LAO/LAE+` overlap `LVH/RVH`) for Step 9 subgroup checks. `severe_only` preserves `12` `LAO/LAE+` cases over `strict`.
+- **Metadata & leakage:** `bad_strat_fold = 0`, `missing_patient_id = 0`, `patients_in_multiple_folds = 0`. `age` has `0` missing; `293` top-coded `300` values are clipped to `90` (`age_censored_90plus`, mean `62.77 → 59.95`, SD `32.31 → 17.01`, median `62.0`). `sex` (`0` = Male: `11,354`; `1` = Female: `10,445`, verified via median QTc `384.6 vs 392.8 ms` and Sokolow-Lyon `2244.9 vs 2024.1 µV`) is complete; `height` (`14,825` missing) and `weight` (`12,378` missing) are dropped. `BBB` and `LVH/RVH` remain flagged (`25.6%`, `72/281` `LAO/LAE+` overlap `LVH/RVH`) for Step 9 subgroup checks. `severe_only` preserves `12` `LAO/LAE+` cases over `strict`.
 
 ## Step 3: 500 Hz Preprocessing & QC (`src/preprocess.py`)
 
@@ -97,12 +97,12 @@ Two-stage workflow: `--inspect` verified exact schemas, units (`feature_descript
 
 ## Step 6: Anti-Leakage & Anti-Overfit Protocol (`src/protocol.py`)
 
-All downstream modeling (Steps 7–8) imports `src/protocol.py` as a single enforced entry point rather than reading raw splits directly.
+All downstream modeling (Steps 7–9) imports `src/protocol.py` as a single enforced entry point rather than reading raw splits directly.
 
-- **Patient-grouped splits & Fold 10 lock:** Zero `patient_id` overlap asserted across `{1..8}`, `{9}`, and `{10}`, and pairwise inside `{1..8}`. `load_track()` drops Fold 10 by default (`include_test=True` requires an explicit non-empty `unlock_reason`).
+- **Patient-grouped splits & Fold 10 lock:** Zero `patient_id` overlap asserted across `{1..8}`, `{9}`, and `{10}`, and pairwise inside `{1..8}`. `load_track()` drops Fold 10 by default (`include_test=True` requires an explicit non-empty `unlock_reason`, used once in Step 9 and recorded in `artifacts/fold10_unlock_log.json`).
   - Folds 1–8 (CV): `10,705` ECGs, `9,856` patients (`692` multi-ECG) | `y_primary = 219`, `y_aux_lvh = 769`, `y_aux_mi = 1,789`.
   - Fold 9 (Val / Calibration): `1,320` ECGs, `1,238` patients (`70` multi-ECG) | `y_primary = 27`, `y_aux_lvh = 93`, `y_aux_mi = 203`.
-  - Fold 10 (Locked Test): `1,352` ECGs, `1,242` patients (`[LOCKED]`; row/patient counts only checked).
+  - Fold 10 (Locked Test): `1,352` ECGs, `1,242` patients (`y_primary = 23`, `y_aux_lvh = 96`, `y_aux_mi = 226`).
 - **Feature isolation & per-fold Pipelines:** `LEAKAGE_BLACKLIST` blocks IDs, splits, labels, and label-derived flags (`Track A`: `31` clean core features, `0` missing; `Track B`: `1,532` `ref_*` + `age`/`sex` features). Sanitization (`±inf → NaN`), median imputation, `VarianceThreshold(0.0)`, scaling (`RobustScaler`/`StandardScaler`), and `SplineTransformer` fit strictly inside each fold's `sklearn.pipeline.Pipeline` (confirmed `imputer.statistics_` changed between Fold 1 and Fold 2: `True`).
 - **Imbalance, calibration & freedom limits:** SMOTE before splitting is disabled (`allow_smote_before_split: false`); models use `class_weight="balanced"` or per-fold `scale_pos_weight`, with post-hoc calibration restricted to Fold 9 (`Platt` for low-count `y_primary`). Tree guard rejects `max_depth > 4`, `min_child_samples < 30` (`min_child_weight < 5.0` for XGBoost), `subsample` outside `[0.70, 0.85]`, `colsample_bytree` outside `[0.60, 0.80]`, and `reg_lambda < 5.0`; Optuna is capped at `35` trials (hard cap `40`) on Folds 1–8 only. `sklearn 1.8` `l1_ratio=0.0` API replaces deprecated `penalty="l2"`.
 - **Sparse-aware proxy leakage scan (`F1–8`):** Initial scan flagged `ref_unig_QRS_NotchOn_V1` and `ref_unig_QRS_NotchPeak_V1` (`abs_auroc = 1.0`), verified as ultra-sparse (`56` non-null, `1` positive at `602.0` vs. negative max `586.0`). Requiring `n_pos ≥ 10` and `n_neg ≥ 10` cleared the false alarm (`0` cols `≥ 0.95` on `y_primary`).
@@ -218,8 +218,70 @@ Trained on an `NVIDIA GeForce RTX 4050 Laptop GPU` (`6.44 GB VRAM`, `bf16` AMP, 
 
 - **Paired DeLong tests between waveform models (`y_aux_mi`, Folds 1–8 OOF):** `d2_conf vs d1_mt`: **`+0.0298 [0.0243, 0.0353]`** (`z = 10.671`, `p = 1.39e-26`); `d2_conf vs d3_10s`: **`+0.0107 [0.0064, 0.0149]`** (`z = 4.922`, `p = 8.56e-7`); `d3_10s vs d1_mt`: **`+0.0191 [0.0133, 0.0249]`** (`z = 6.469`, `p = 9.85e-11`). Even on high-power `MI`, the `500 Hz` aligned median beat (`d2_conf`) significantly outperformed the `250 Hz` 10 s raw signal (`d3_10s`).
 
+## Step 9: One-Shot Locked Fold 10 Evaluation, Calibration/DCA & XAI (`src/evaluate_final.py`)
 
-## Reproduce (`v0.8.0`)
+Unlocked **Fold 10 (`N = 1,352` ECGs, `1,242` patients; `y_primary = 23`, `y_aux_lvh = 96`, `y_aux_mi = 226`)** exactly **once** (`artifacts/fold10_unlock_log.json`, runtime `3,201.4s`) with **`D4_Hybrid_LogReg_Logit`** pre-registered as Track A champion before scoring. All confidence intervals use **2,000-sample patient-cluster bootstrap**, probability calibration (`Platt` primary + `Isotonic` sensitivity) is fit strictly on **Fold 9**, and operating thresholds are locked strictly on **Folds 1–8 OOF**. *(Minor `±0.002–0.007` OOF drift in frozen DL retrains vs. Step 8 reflects cuDNN non-determinism.)*
+
+![Final Fold 10 ROC & PR](figures/final_roc_pr_fold10.png)
+
+### Locked Fold 10 vs. 8-Fold CV Discrimination & Calibration (`y_primary`)
+
+| Model | `F1–8` Fold Mean ± SD (`OOF` / `AP`) | `Fold 10 AUROC [95% CI]` | `Fold 10 AUPRC` | `F10 Brier` (F9 Platt) | `F10 Cal. Slope` |
+|---|---|---|---|---:|---:|
+| `PTFV1_cont` (single biomarker) | `0.8014 ± 0.0255` (`0.8023` / `0.1155`) | `0.6228 [0.4613–0.7799]` | `0.0663` | — | — |
+| `FS4_LogReg_Spline` (Track A) | `0.8937 ± 0.0194` (`0.8928` / `0.2019`) | `0.8105 [0.7329–0.8797]` | `0.0942` | `0.0170` | `0.749` |
+| `FS4_XGBoost` (Track A) | `0.9043 ± 0.0189` (`0.9028` / `0.2023`) | `0.8105 [0.7277–0.8921]` | `0.1191` | `0.0161` | `0.827` |
+| `FS4_CatBoost` (Track A) | `0.8982 ± 0.0177` (`0.8970` / `0.1904`) | `0.8113 [0.7327–0.8903]` | `0.0959` | `0.0164` | `0.809` |
+| **`d1_mt` (`12×168` ROI, 3 seeds)** | `0.8918 ± 0.0234` (`0.8875` / `0.1917`) | **`0.9123 [0.8694–0.9500]`** | **`0.1322`** | **`0.0158`** | `1.195` |
+| `d2_conf` (`12×476` beat, 3 seeds) | `0.8811 ± 0.0250` (`0.8789` / `0.1775`) | `0.8800 [0.8114–0.9377]` | `0.1298` | **`0.0158`** | **`1.011`** |
+| `d3_10s` (`250 Hz` 10s, 3 seeds) | `0.8617 ± 0.0281` (`0.8587` / `0.1568`) | `0.8518 [0.7625–0.9262]` | `0.1306` | **`0.0158`** | `0.908` |
+| `D4_Hybrid_BeatOnly` (`FS4+d1+d2`) | `0.9043 ± 0.0152` (`0.9042` / `0.2177`) | `0.8590 [0.8018–0.9100]` | `0.1003` | `0.0174` | `0.761` |
+| **`D4_Hybrid_LogReg_Logit` ★** *(pre-reg)* | **`0.9044 ± 0.0155`** (**`0.9045`** / **`0.2220`**) | **`0.8555 [0.7953–0.9089]`** | `0.0999` | `0.0174` | `0.756` |
+| `D4_Hybrid_CatBoost_Logit` | `0.9022 ± 0.0151` (`0.9015` / `0.2160`) | `0.8830 [0.8329–0.9280]` | `0.1190` | `0.0159` | **`0.979`** |
+| `FS5_LogReg_Spline` *(Track B ceiling)* | `0.9203 ± 0.0149` (`0.9191` / `0.2460`) | `0.9216 [0.8796–0.9551]` | `0.1419` | `0.0165` | `0.936` |
+
+- **Paired DeLong tests (`artifacts/final_delong_tests.csv`):** Every multivariable/DL model beat continuous `PTFV1` with high significance on **both** Folds 1–8 and locked Fold 10 (`D4_Hybrid_LogReg_Logit vs PTFV1`: F1–8 **`+0.1020`, `p = 1.50e-11`**; Fold 10 **`+0.2327 [0.0952, 0.3703]`, `p = 9.15e-4`**; `d1_mt vs PTFV1`: Fold 10 **`+0.2895 [0.1284, 0.4505]`, `p = 4.27e-4`**; `FS4_XGBoost vs PTFV1`: Fold 10 `+0.1877`, `p = 2.75e-3`). On Fold 10 (`23` pos), pure waveform `d1_mt` (`0.9123`) significantly outperformed the pre-registered `D4_Hybrid_LogReg_Logit` (`0.8555`, `p = 3.83e-3`) because hand-crafted `FS4` dropped to `0.8105` (driven by delineation-sensitive `PTFV1 = 0` / low-voltage cases) and diluted the `C = 0.005` linear stack, whereas `d1_mt` bypassed manual P-wave delineation and closely approached the commercial `FS5` ceiling (`0.9216`).
+- **Auxiliary high-power Fold 10 validation (`artifacts/final_fold10_aux_summary.csv`):**
+  - **`y_aux_lvh` (`n_pos = 96`):** `FS4_XGBoost` hit **`0.9344 [0.9080–0.9567]`** (`AP = 0.6139`) and `FS4_LogReg_Spline` `0.9234`, maintaining Track A's lead over `FS5_CatBoost` (`0.9111 [0.8827–0.9371]`, `AP = 0.5636`).
+  - **`y_aux_mi` (`n_pos = 226`):** `FS4_XGBoost` (`0.8085 [0.7776–0.8368]`, `AP = 0.4549`) and `FS5_LightGBM` (`0.7963`, `AP = 0.4886`) stayed plateaued, while **`d2_conf`** hit **`0.9440 [0.9286–0.9571]`** (`AP = 0.8088`) and **`Hybrid_FS4_d2`** hit **`0.9465 [0.9321–0.9591]`** (`AP = 0.8149`).
+
+### Clinical Decision Metrics at Matched Specificity (`Fold 10`, thresholds locked on `F1–8 OOF`)
+
+![Calibration, DCA & Equal-Specificity](figures/final_calibration_dca.png)
+
+| Operating Point (locked on `F1–8`) | `Rule_PTFV1` (`Sens / Spec / PPV`) | `FS4_XGBoost` | `D4_Hybrid_LogReg ★` | `d1_mt` (500 Hz ROI) | `FS5_LogReg_Spline` |
+|---|---|---|---|---|---|
+| `PTFV1 > 4000` / `Match_4000` (`~59%` Spec) | `0.696 / 0.592 / 0.029` (`F1 0.055`) | `0.783 / 0.610 / 0.034` | **`0.957 / 0.595 / 0.039`** (`NPV 0.999`) | **`1.000 / 0.582 / 0.040`** (`NPV 1.000`) | `0.957 / 0.615 / 0.041` |
+| `PTFV1 > 5000` / `Match_5000` (`~73%` Spec) | `0.565 / 0.736 / 0.036` (`F1 0.067`) | `0.739 / 0.727 / 0.045` | `0.826 / 0.709 / 0.047` (`F1 0.089`) | **`0.957 / 0.700 / 0.052`** (`F1 0.099`) | `0.957 / 0.732 / 0.058` |
+| `Spec_80` (`~80%` Spec) | `0.435 / 0.815 / 0.039` (`F1 0.072`) | `0.652 / 0.801 / 0.054` | `0.739 / 0.789 / 0.057` (`F1 0.106`) | **`0.870 / 0.794 / 0.068`** (`F1 0.126`) | `0.913 / 0.809 / 0.076` |
+| `Spec_90` (`~90%` Spec) | `0.304 / 0.904 / 0.052` (`F1 0.089`) | `0.435 / 0.917 / 0.083` | `0.522 / 0.904 / 0.086` (`F1 0.148`) | **`0.696 / 0.900 / 0.107`** (`F1 0.186`) | `0.783 / 0.902 / 0.122` |
+
+*At matched `90%` specificity on Fold 10, `D4_Hybrid_LogReg` increased sensitivity from `30.4% → 52.2%` and `d1_mt` more than doubled it to `69.6%` (`PPV 5.2% → 10.7%`, `F1 0.089 → 0.186`). Calibration/DCA (`figures/final_calibration_dca.png`) confirm positive net benefit over both fixed PTFV1 rules and treat-all/none across low-prevalence risk thresholds.*
+
+### Confounder Audit (`PTFV1 vs QTc Hodges`) & Subgroup Sensitivity
+
+![Confounder PTFV1 vs QTc & Subgroups](figures/confounder_ptfv1_qtc_subgroups.png)
+
+- **Atrial–ventricular coupling (`PTFV1` vs. `QTc Hodges`, `artifacts/confounder_ptfv1_qtc.json`):** Statistically significant but weak positive correlation in Folds 1–8 (**`Spearman ρ = 0.0812, p = 4.62e-17`**), persisting after rank-partial adjustment for `age_clean, sex, hr_bpm, is_lvh, is_bbb` (**`partial ρ = 0.0614, p = 2.17e-10`**) and replicating on Fold 10 (**`ρ = 0.0550, p = 0.0435`**). Modest effect size (`ρ < 0.10`) confirms `PTFV1` and `QTc` capture largely complementary axes of remodeling.
+- **Subgroup AUROC (`D4_Hybrid_LogReg_Logit`, `artifacts/final_subgroup_auroc.csv`):**
+  - **Age:** Markedly stronger in **`Age < 60`** (`F1–8: 0.9713 [0.9572–0.9825], n+ = 70, AP = 0.3769`; `F10: 0.9642 [0.9072–0.9978], n+ = 5`) than **`Age ≥ 60`** (`F1–8: 0.8351 [0.8038–0.8652], n+ = 149`; `F10: 0.7651 [0.6671–0.8594], n+ = 18`), reflecting higher age-related background atrial remodeling in older negatives.
+  - **Sex:** Balanced on F1–8 (`Sex=0 [Male]: 0.9023 [n+ = 140]` vs `Sex=1 [Female]: 0.9027 [n+ = 79]`); Fold 10 small-sample split (`Male: 0.9099 [n+ = 12]` vs `Female: 0.7912 [n+ = 11]`).
+  - **LVH & BBB sensitivity (resolves Steps 2/7 confounding check):** Performance **improved** when excluding LVH/RVH (**`No LVH/RVH`: `F1–8 = 0.9096 [0.8896–0.9283]` [`n+ = 162`], `F10 = 0.8491` [`n+ = 14`]** vs `LVH = 1`: `F1–8 = 0.8295`, `F10 = 0.7630`), proving models capture genuine atrial signal rather than LVH co-occurrence. Excluding `CLBBB/CRBBB` preserved/slightly lifted AUROC (`F1–8 = 0.9052 [n+ = 174]`; `F10 = 0.8637 [n+ = 22]`). Restricting positives to high-certainty **`y_primary_100`** yielded `F1–8 = 0.9187 [0.8991–0.9365]` (`n+ = 154`) and `F10 = 0.8384` (`n+ = 15`).
+
+### Explainability (SHAP, V1 Grad-CAM / Integrated Gradients) & Fold 10 Error Analysis
+
+![SHAP Summary](figures/xai_shap_summary.png)
+![D1_MT V1 Attribution](figures/xai_d1_v1_attribution.png)
+
+- **SHAP feature rankings (`Folds 1–8` OOF, `artifacts/xai_shap_ranks_fs4.csv`):**
+  - `FS4_XGBoost` top 7: `#1 ptfv1_neg_amp_uv` (`0.560`), `#2 ptfv1_area_uv_ms` (`0.441`), `#3 age_clean` (`0.375`), `#4 ptfv1_classic_uv_ms` (`0.356`), `#5 p_wave_dispersion_ms` (`0.299`), `#6 p_dur_global_ms` (`0.293`), `#7 qtc_hodges_ms` (`0.250`).
+  - `FS4_LogReg_Spline` top 7 (grouped spline basis): `#1 p_dur_global_ms` (`0.470`), `#2 age_clean` (`0.463`), `#3 ptfv1_classic_uv_ms` (`0.374`), `#4 ptfv1_neg_amp_uv` (`0.274`), `#5 qtc_hodges_ms` (`0.252`), `#7 ptfv1_area_uv_ms` (`0.193`). *(Binary `p_iab_*` flags are not in `FS4_COLS`; their continuous drivers `p_dur_global_ms`, `p_wave_dispersion_ms`, and `pr_interval_ms` rank in the top 10.)*
+- **`d1_mt` Lead V1 Saliency (`F1–8` OOF `LAO/LAE+`, `n = 219`, `artifacts/xai_d1_attribution_mass.json`):** Using Integrated Gradients against a physical `0 µV` baseline + 1D Grad-CAM (`b3`), **`56.08%` mean / `65.87%` median (`IQR 30.4–77.5%`) of total `|IG_V1|` mass concentrated directly on the terminal negative P-wave deflection (`p_term_neg_v1`)**, while the early QRS-onset slice (`[qrs_on, -14 ms]`) accounted for `27.11%` mean / `19.45%` median (`IQR 8.5–38.2%`), and pre-P (`5.94%`, med `1.02%`), positive/early P (`5.41%`, med `2.81%`), and PR segment (`5.47%`, med `3.36%`) carried minimal weight.
+- **Fold 10 error gallery (`5 FP & 5 FN`, `figures/xai_fp_fn_gallery.png`, `artifacts/final_error_cases_fold10.csv`):**
+  - **Top 5 FPs** (`ecgs 16748, 19935, 20120, 20224, 7873`; `p_hat = 0.484–0.796`): older patients (`57–87` yrs) with extreme `PTFV1` (`9,594–18,740 µV·ms`) and heavy structural/conduction pathology (`3/5 BBB`, `2/5 MI`, `2/5 STTC`, `1/5 LVH`, `4/5` `QTc 437–475 ms`)—clinically plausible uncoded atrial remodeling/P-distortion rather than random noise.
+  - **Top 5 FNs** (`ecgs 12692, 11020, 9063, 4167, 5289`; `p_hat = 0.008–0.013`): `ecg 12692` (`LVH+`) had `PTFV1 = 0.0` and `p_dur_global = 40 ms` (delineation miss), `ecg 5289` had low `PTFV1 = 2330` and `NaN` QTc, and `ecgs 11020, 9063, 4167` were female patients without LVH/BBB/MI/STTC carrying borderline `PTFV1` (`4077–5562 µV·ms`)—explaining why waveform-only `d1_mt` (`0.9123`) proved more resilient than delineation-dependent `FS4` (`0.8105`) on Fold 10.
+
+## Reproduce (`v0.9.0`)
 
 ```bash
 # Place PTB-XL in data/raw/ptbxl/ and PTB-XL+ in data/raw/ptbxl_plus/
@@ -234,9 +296,10 @@ python src/models_tabular.py --config configs/config.yaml --target y_aux_lvh --t
 python src/models_tabular.py --config configs/config.yaml --target y_aux_mi --trials 30
 python src/models_seq.py --config configs/config.yaml --target y_primary --seeds 3
 python src/models_seq.py --config configs/config.yaml --target y_aux_mi --models d1_mt,d2_conf,d3_10s --seeds 1
+python src/evaluate_final.py --config configs/config.yaml   # one-shot Fold 10 unlock (--plots-only reuses cache)
 ```
 
-Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), `tabular_preds_*.npz`, `seq_preds_*.npz`, and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (`seq_*`, `tabular_*`, `split_audit.json`, `shuffled_label_test.csv`, `agreement_*`) and `figures/` (`hero_ptfv1_agreement.png`, `tabular_*`, `seq_*`).
+Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), `tabular_preds_*.npz`, `seq_preds_*.npz`, `final_eval_cache/`, and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (`final_*`, `fold10_unlock_log.json`, `confounder_ptfv1_qtc.json`, `xai_*`, `seq_*`, `tabular_*`, `split_audit.json`, `shuffled_label_test.csv`, `agreement_*`) and `figures/` (`hero_ptfv1_agreement.png`, `tabular_*`, `seq_*`, `final_*`, `confounder_*`, `xai_*`).
 
 ## Roadmap
 
@@ -247,15 +310,17 @@ Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_
 | 6 | Anti-leakage & anti-overfit protocol (`src/protocol.py`, guards, shuffled-label tests) | Complete (`v0.6.0`) |
 | 7 | Tabular ladder (`FS1–FS5`: `Rule`, `LogReg/Spline`, `CatBoost`, `LGBM`, `XGB`, `ResMLP`, `Blend`) on `y_primary`, `y_aux_lvh`, `y_aux_mi` | Complete (`v0.7.0`) |
 | 8 | 500 Hz deep sequence & hybrid models (`d1_st/mt/a7`, `d2_cnn/conf/xlead`, `d3_10s`, `D4_Hybrid`) on `y_primary` & `y_aux_mi` | Complete (`v0.8.0`) |
-| 9–10 | One-shot frozen Fold 10 eval, subgroup checks, calibration/DCA & one-pager | Next |
+| 9 | One-shot frozen Fold 10 eval, 2,000-boot CIs, DeLong, Fold 9 Platt/DCA, confounders/subgroups, SHAP, V1 Grad-CAM/IG & FP/FN gallery | Complete (`v0.9.0`) |
+| 10 | Executive one-pager, final repo polish & `v1.0.0` release | Next |
 
 ## Open Checks & Limitations
 
-- `LAO/LAE` labels are PTB-XL ECG statements, not echo LAVI; Fold 10 (`23` post-QC positives) carries wide CIs.
+- `LAO/LAE` labels are PTB-XL ECG statements, not echo LAVI; Fold 10 (`23` post-QC positives) carries wide CIs (`±0.05–0.08` AUROC) and should be interpreted alongside 8-fold CV (`219` positives) and high-power auxiliary targets (`LVH`, `MI`).
 - Resolved in Step 5 (`v0.5.0`): `pre-P` vs `PR-base` PTFV1 reference (`pre-P` locked), `~11 ms` / `~27 ms` tangent `QT` / `QTc` gap (methodological tangent vs return-to-baseline; constant `~-27 ms` bias, `SD = 15.1–16.2 ms`, no offset added), and `40 Hz` LP softening check on `Sokolow-Lyon` (`bias = +48.8 / +62.8 µV`, `ICC = 0.871 / 0.864`).
 - Resolved in Step 7 (`v0.7.0`): nested-OOF Platt calibration cut `y_primary` Brier from `0.1247 → 0.0178–0.0183` (`ECE = 0.0014–0.0038`); compact matched `FS5` (`36` cols) avoided `1,532`-column `p >> n_pos` overfitting, though `FS5` `Sokolow-Lyon` (`S_Amp_V1`-only) understates `LVH` on `QS` patterns unless `Q_Amp_V1` is included (`0.843/0.837 → 0.903/0.902`).
-- Noted in Step 8 (`v0.8.0`): (1) `D1` crop `[0:168]` (`[-350, -14] ms`) removes all `P_on` clipping (`10 → 0`) but overlaps early QRS onset in `10,678 / 10,705` (`99.75%`) Folds 1–8 ECGs (`qrs_on_idx` median `154`, **`28.0 ms` median slice**), explaining `d1_mt`'s `0.9256` on `MI` via Q-wave onset; (2) cross-fold `PCA8` embedding fusion (`D4_Hybrid_LogReg_PCA8_*`) mixes unaligned fold rotations and is excluded in favor of rotation-invariant OOF logit fusion; (3) `d2_conf vs d2_cnn` confounds attention with parameter count (`226K` vs `32K`); (4) model checkpoints (`.pt`) were not cached, so Step 9 will retrain the frozen configs on Folds 1–8 once for locked Fold 10 scoring.
-- Still open for modeling/error analysis: elevated `p_macruz_index` (`2.04`) and `p_wave_dispersion_ms` (`54.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), rare `ST`-depression `T_pk` locks or U-wave `T_end` extensions on individual records, and Step 9 subgroup checks excluding `LVH/RVH` (`FS3 → FS4` gain on `y_primary` may partially reflect `25.6%` `LVH` co-occurrence).
+- Noted in Step 8 (`v0.8.0`): (1) `D1` crop `[0:168]` (`[-350, -14] ms`) removes all `P_on` clipping (`10 → 0`) but overlaps early QRS onset in `10,678 / 10,705` (`99.75%`) Folds 1–8 ECGs (`qrs_on_idx` median `154`, **`28.0 ms` median slice**), explaining `d1_mt`'s `0.9256` on `MI` via Q-wave onset; (2) cross-fold `PCA8` embedding fusion (`D4_Hybrid_LogReg_PCA8_*`) mixes unaligned fold rotations and is excluded in favor of rotation-invariant OOF logit fusion; (3) `d2_conf vs d2_cnn` confounds attention with parameter count (`226K` vs `32K`).
+- Resolved / noted in Step 9 (`v0.9.0`): (1) LVH confounding ruled out (`No LVH/RVH` AUROC `0.9096` vs `LVH=1` `0.8295`); (2) `d1_mt` V1 Integrated Gradients confirmed `65.87%` median attribution mass on terminal negative P-wave (`p_term_neg_v1`) and quantified `19.45%` median mass on early QRS onset; (3) on Fold 10 (`23` pos), `d1_mt` (`0.9123`) outperformed the pre-registered `D4_Hybrid_LogReg_Logit` (`0.8555`) because delineation-sensitive `FS4` dropped to `0.8105` (e.g., `FN #1 ecg 12692` with `PTFV1 = 0`, `p_dur = 40 ms`); (4) `Age ≥ 60` (`0.8351` CV / `0.7651` F10) remains harder than `Age < 60` (`0.9713` / `0.9642`) due to age-related background atrial remodeling.
+- Remaining delineation items for future external-hospital work: elevated `p_macruz_index` (`2.04`) and `p_wave_dispersion_ms` (`54.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), and rare delineation misses (`FN #1` / `QTc NaN` in `FN #5`).
 - Research benchmark only; not intended for clinical diagnosis or patient management.
 
 ## License & Contact
