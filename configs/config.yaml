@@ -25,6 +25,9 @@ paths:
   hero_figure_out: "figures/hero_ptfv1_agreement.png"
   split_audit_out: "artifacts/split_audit.json"
   shuffled_test_out: "artifacts/shuffled_label_test.csv"
+  tabular_preds_prefix: "data/processed/tabular_preds"
+  tabular_figures_dir: "figures"
+  tabular_artifacts_dir: "artifacts"
 
 cohort:
   inclusion:
@@ -695,3 +698,16 @@ protocol:
   shuffled_n_repeats: 3
   shuffled_targets: ["y_primary", "y_aux_mi"]
   patient_eval_n_repeats: 100
+
+
+tabular:
+  optuna_trials: 30                 # Strictly <= protocol.optuna_max_trials (35) and Folds 1-8 only
+  overfit_penalty_weight: 0.5       # Penalizes (train_auroc - oof_auroc) > 0.08 inside Optuna
+  run_optional_mlp: true
+  mlp_epochs: 35
+  mlp_lr: 0.001
+  mlp_weight_decay: 0.03
+  mlp_batch_size: 256
+  mlp_dropout: 0.35
+  mlp_hidden_dim: 64
+  blend_require_strict_gain: true   # Accept Blend only if it improves OOF AUROC or LogLoss cleanly

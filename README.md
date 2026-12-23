@@ -1,10 +1,10 @@
-# ECG Atrial PTFV1 & QTc Benchmark (`v0.6.0`)
+# ECG Atrial PTFV1 & QTc Benchmark (`v0.7.0`)
 
 500 Hz 12-lead ECG pipeline for extracting P-wave terminal force in V1 (PTFV1), atrial conduction metrics, and Hodges QTc, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms, and leakage-controlled tabular and sequence models.
 
 ![PTFV1 Hero Figure](figures/hero_ptfv1_agreement.png)
 
-**Status (`v0.6.0`):** Steps 1–6 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, and anti-leakage/anti-overfit protocol verification). Next: Step 7 tabular baseline ladder (`Rule`, `ElasticNet`, `CatBoost`, `LightGBM`, `XGBoost`).
+**Status (`v0.7.0`):** Steps 1–7 complete (cohort audit, two-branch 500 Hz preprocessing/QC, lag-aligned median beats with Pass 0 R-peak re-centering, DWT + global delineation, PTB-XL+ agreement validation, Folds 1–8 outlier audit, isolated Track B export, anti-leakage/anti-overfit protocol verification, and full FS1–FS5 tabular model ladder across `y_primary`, `y_aux_lvh`, and `y_aux_mi`). Next: Step 8 deep sequence & hybrid 500 Hz models (`1D-SE-ResNet`, `CNN-Conformer`, `Hybrid`).
 
 ## Data Sources
 
@@ -127,7 +127,51 @@ All downstream modeling (Steps 7–8) imports `src/protocol.py` as a single enfo
 
 *All `7A` group means sit near chance (`0.4734–0.5320`; `y_aux_mi`: `0.4908–0.5094`). `15 / 40` runs fell outside the classical Wilcoxon 95% null CI (`3 / 16` in `7A`, `12 / 24` in `7B`), largely reflecting correlated `X–y_true` structure on Fold 9 (e.g., `repeat 2` flipped all four `y_primary` models down to `0.2552–0.3626`), not systematic leakage above `0.52`. High `train_shuf_auroc` flags two Step 7 regularization priorities: `ConstrainedHGB` on Track A (`219` positives) and `1,532`-column Track B linear models (`p >> n_pos`).*
 
-## Reproduce (`v0.6.0`)
+## Step 7: Tabular Model Ladder (`src/models_tabular.py`)
+
+Benchmarked five nested feature sets—**FS1** (`PTFV1` continuous + `>4000`/`>5000`, `3` cols), **FS2** (`PTFV1 + age + sex`, `3` cols), **FS3** (full atrial panel + `age/sex`, `14` cols), **FS4** (`FS3 + QTc Hodges + QRS, Tp-e, Sokolow-Lyon, Cornell, Peguero, HR/RR`, `25` cols; transferable Track A), and **FS5** (matched compact `UNIG + 12SL` reference equivalent, `36` cols; Track B ceiling, avoiding Step 6's `1,532`-column `p >> n_pos` trap)—across `Rule`, `LogReg_L2`, `LogReg_Spline` (`ElasticNet/L2` + quantile linear-extrapolated splines + post-spline `StandardScaler`), `CatBoost`, `LightGBM`, `XGBoost` (`30` Optuna trials on Folds 1–8 with overfit penalty `oof_auc − 0.5·max(0, gap − 0.08)`), optional GPU `ResTabularMLP` (2-layer 64-unit `LayerNorm + SiLU + Dropout 0.35`, RTX 4050), and gated `Simple Blend` (nested-calibrated logit average). **Fold 10 remained strictly locked (`fold10_touched = False`).**
+
+![Tabular Ladder Ablation](figures/tabular_ladder_ablation.png)
+
+### Clinical Rule Baselines (`Folds 1–8`)
+
+- **`y_primary` (`LAO/LAE`, `n_pos = 218/10,680` Track A; `219` Track B):** `TrackA PTFV1 > 4000` gave `AUROC = 0.7240` (`sens = 0.8394`, `spec = 0.6086`, `PPV = 0.0428`, `NPV = 0.9945`, `40.1%` flagged); `> 5000` gave `0.7448` (`sens = 0.7661`, `spec = 0.7236`, `PPV = 0.0546`). Continuous `TrackA PTFV1` achieved **`AUROC = 0.8023`, `AUPRC = 0.1155`**, outperforming `UNIG negprod` (`0.7703 / 0.0990`) and beating `12SL negprod` on `AUPRC` (`0.8135 / 0.1054`). On Fold 9 (`27` pos): continuous `AUROC = 0.6703`, `AUPRC = 0.1613` (`>4000`: `sens 0.6667 / spec 0.5930`).
+- **`y_aux_lvh` (`LVH`, `n_pos = 769`):** `TrackA Sokolow-Lyon` hit **`AUROC = 0.9063`, `AUPRC = 0.5545`** (`≥3500 µV`: `sens = 0.553`, `spec = 0.967`), vs. `Cornell` (`0.7273 / 0.2087`) and `Peguero` (`0.7229 / 0.1823`). Raw `S_Amp_V1`-only `UNIG`/`12SL` `Sokolow-Lyon` dropped to `0.8430` (`AP = 0.5070`) / `0.8369` (`AP = 0.4996`)—traced to **`QS` complexes in V1** (`S_Amp_V1 == 0/NaN` in `1,419` `UNIG` / `139` `LVH+` and `1,590` `12SL` / `151` `LVH+` ECGs, where deep negative deflections are stored under `Q_Amp_V1`). Using `max(|S_Amp_V1|, |Q_Amp_V1|)` restored `UNIG` to **`0.9029`** and `12SL` to **`0.9023`**, matching Track A.
+
+### Primary Target (`y_primary` — `LAO/LAE`, `219` pos F1–8, `27` pos F9)
+
+| Feature Set | Model | `OOF AUROC` (`Patient`) | `OOF AUPRC` | `Brier_cal` (`ECE`) | `Train−CV Gap` | `Fold 9 AUROC` (`AP`) |
+|---|---|---:|---:|---:|---:|---:|
+| `FS1` (`3`) | `LogReg_L2` / `LogReg_Spline` | `0.7999` / `0.8130` (`0.8156`) | `0.1147` / `0.1032` | `0.0192` / `0.0191` | `+0.0012` / `+0.0042` | `0.6705` / `0.7644` |
+| `FS2` (`3`) | `LogReg_L2` / `LogReg_Spline` | `0.8265` / `0.8385` (`0.8408`) | `0.1139` / `0.1077` | `0.0193` / `0.0191` | `+0.0025` / `+0.0046` | `0.7341` / `0.7923` |
+| `FS3` (`14`) | `LogReg_Spline` / `XGBoost` | `0.8758` / `0.8876` (`0.8883`) | `0.1830` / `0.1681` | `0.0183` / `0.0183` | `+0.0189` / `+0.0639` | `0.8288` / `0.8492` |
+| `FS4` (`25`, Track A) | `LogReg_L2` | `0.8902` (`0.8954`) | `0.1991` | `0.0183` (`0.0038`) | `+0.0142` | `0.8743` (`0.2625`) |
+| `FS4` (`25`, Track A) | `LogReg_Spline` | `0.8928` (`0.8976`) | `0.2019` | `0.0181` (`0.0028`) | `+0.0180` | **`0.8828`** (`0.2505`) |
+| `FS4` (`25`, Track A) | `CatBoost` | `0.8970` (`0.8996`) | `0.1904` | `0.0180` (`0.0019`) | `+0.0552` | `0.8680` (`0.1989`) |
+| `FS4` (`25`, Track A) | `LightGBM` | `0.9019` (`0.9052`) | `0.1938` | `0.0180` (`0.0022`) | `+0.0646` | `0.8714` (`0.1901`) |
+| `FS4` (`25`, Track A) | **`XGBoost`** | **`0.9028`** (`0.9053`) | **`0.2023`** | **`0.0178`** (`0.0014`) | `+0.0738` | `0.8666` (`0.2060`) |
+| `FS4` (`25`, Track A) | `ResTabularMLP` (GPU) | `0.8881` (`0.8901`) | `0.1834` | `0.0180` (`0.0023`) | `+0.0701` | `0.8606` (`0.2454`) |
+| `FS5` (`36`, Track B) | `LogReg_L2` / **`LogReg_Spline`** | `0.9189` / **`0.9191`** (`0.9208`) | **`0.2625`** / `0.2460` | `0.0175` (`0.0024`) | `+0.0117` / `+0.0136` | **`0.8904`** (`0.3197`) / `0.8883` (`0.3211`) |
+| `FS5` (`36`, Track B) | `CatBoost` / `LightGBM` / `XGB` / `MLP` | `0.9138` / `0.9110` / `0.9157` / `0.9046` | `0.237` / `0.232` / `0.221` / `0.208` | `0.0174–0.0177` | `+0.050–0.070` | `0.8736–0.8858` |
+
+*Paired DeLong ablation on `y_primary` (Folds 1–8 OOF): every step of the feature ladder added statistically significant gain (`LogReg_Spline`: `FS2 vs FS1 +0.0255, p = 5.25e-4`; `FS3 vs FS2 +0.0373, p = 1.98e-5`; `FS4 vs FS3 +0.0170, p = 4.70e-3`; best `FS4 XGB` vs `FS1 Spline +0.0898, p = 3.21e-12`; `FS4` vs `FS3 XGB +0.0151, p = 0.0147`). On `FS4`, trees did not reach `p < 0.05` over `LogReg_Spline` (`XGB +0.0100, p = 0.0603`; `LGBM +0.0092, p = 0.0698`; `CatBoost +0.0042, p = 0.3658`; `MLP -0.0047, p = 0.4001`), while `LogReg_Spline` kept ~4× tighter `Train−CV Gap` (`+0.0180` vs `+0.0738`) and top Fold 9 `AUROC` (`0.8828`). Commercial ceiling `FS5` exceeded Track A `FS4` by `+0.0163 AUROC` (`p = 8.30e-3`) and `+0.0602 AUPRC`. `Simple Blend` (`0.30*FS4_Spline + 0.70*FS4_XGB`: `OOF 0.9029`, `p_tree = 0.9335`) was rejected (`ACCEPTED = False`).*
+
+### Interpretable L2 Odds Ratios (`y_primary`, `artifacts/tabular_odds_ratios_y_primary.csv`)
+
+- **FS2 (unconfounded):** `ptfv1_classic_uv_ms` (`IQR = 3608.9 µV·ms`): **`OR = 2.753 [2.640–2.871]`**; `age_clean` (`IQR = 23 yrs`): **`OR = 2.020 [1.874–2.178]`**; `sex` (`1 vs 0`): **`OR = 0.736 [0.677–0.801]`**.
+- **FS4 (multivariable L2, `C = 0.01`):** Physiologically aligned positive predictors per 1-IQR: `age_clean` (`2.157`), `ptfv1_area_uv_ms` (`1.668`), `p_dur_global_ms` (`1.517`), `ptfv1_neg_amp_uv` (`1.503`), `ptfv1_classic_uv_ms` (`1.479`), `pr_interval_ms` (`1.418`), `qtc_hodges_ms` (`1.390`), `hr_bpm` (`1.363`), `qrs_dur_ms` (`1.230`), `p_dur_II_ms` (`1.217`), `p_wave_dispersion_ms` (`1.195`), `peguero_uv` (`1.155`). Three inverted signs (`ptfv1_neg_dur_ms = 0.640`, `p_macruz_index = 0.809`, `median_rr_ms = 0.830`) reflect expected collinearity/suppressor effects with co-entered `classic/area/amp`, `p_dur/pr_interval`, and `hr_bpm` rather than protective biology.
+
+### High-Power Auxiliary Benchmarks (`y_aux_lvh` & `y_aux_mi`, `30` Optuna trials, `Folds 1–8`)
+
+| Target (`F1–8` pos / prev) | `FS1` | `FS2` | `FS3` | `FS4` Linear (`Spline`) | `FS4` Best Nonlinear (`AP`, `Gap`, `F9`) | `FS5` Ceiling (`AP`, `F9`) | `FS5 vs FS4` DeLong | Trees vs `Spline` (`FS4`) |
+|---|---:|---:|---:|---:|---|---|---|---|
+| **`y_primary`** (`219` / `2.05%`) | `0.8130` | `0.8385` | `0.8876` | `0.8928` (`0.202`) | `XGB 0.9028` (`0.202`, `+0.074`, `0.867`) | `Spline 0.9191` (`L2 AP 0.263`, `0.890`) | `+0.0163` (`p=8.3e-3`) | `+0.0100` (`p=0.060`, NS) |
+| **`y_aux_lvh`** (`769` / `7.18%`) | `0.6660` | `0.7060` | `0.7383` | `0.9314` (`0.603`) | **`XGB/LGB/Cat 0.9396`** (`XGB AP 0.672`, `+0.029`, `0.944`; `MLP F9 0.948`) | `Cat 0.9133` (`XGB AP 0.605`, `0.895`) | **`-0.0263`** (`p=3.3e-11`)* | **`+0.0083`** (`p=6.3e-6`) |
+| **`y_aux_mi`** (`1,789` / `16.71%`) | `0.6287` | `0.6993` | `0.7225` | `0.7611` (`0.353`) | **`XGB 0.8075`** (`Cat 0.8073`, `AP 0.461`, `+0.069`, `0.826`) | `LGB 0.8127` (`XGB AP 0.521`, `0.828`) | `+0.0052` (`p=0.229`, NS) | **`+0.0465`** (`p=1.2e-39`) |
+
+*Key cross-target takeaways: (1) Sample-size vs. capacity scaling behaved cleanly—linear/spline matched trees on `y_primary` (`219` pos), trees won significantly on `y_aux_lvh` (`769` pos, `+0.0083`), and trees + MLP surged by `+0.043–0.047 AUROC` / `+0.105 AUPRC` on `y_aux_mi` (`1,789` pos). (2) Only `1/66` models tripped `overfit_flag` (`y_aux_mi | FS4 | LightGBM`, `Gap = +0.0824`), and `Simple Blend` was rejected on all 3 targets. (3) `*` On `y_aux_lvh`, Track A's `+0.0263` lead over `FS5` was largely driven by `FS5`'s `S_Amp_V1`-only `Sokolow-Lyon` missing `QS` complexes in V1 (`Q_Amp_V1`), plus `Peguero`/`Tp-e` being Track A-only. (4) Both `FS4` (`0.8075`) and `FS5` (`0.8127`, `p = 0.229`) plateau on `y_aux_mi` because tabular intervals/voltages omit 12-lead Q/ST/T morphology—motivating Step 8 waveform models alongside closing the `0.0163 AUROC` (`0.060 AUPRC`) gap on `y_primary`.*
+
+## Reproduce (`v0.7.0`)
 
 ```bash
 # Place PTB-XL in data/raw/ptbxl/ and PTB-XL+ in data/raw/ptbxl_plus/
@@ -137,9 +181,12 @@ python src/preprocess.py --config configs/config.yaml
 python src/features_ecg.py --config configs/config.yaml
 python src/agreement.py --run --config configs/config.yaml
 python src/protocol.py --config configs/config.yaml
+python src/models_tabular.py --config configs/config.yaml --target y_primary --trials 30
+python src/models_tabular.py --config configs/config.yaml --target y_aux_lvh --trials 30
+python src/models_tabular.py --config configs/config.yaml --target y_aux_mi --trials 30
 ```
 
-Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (incl. `split_audit.json`, `shuffled_label_test.csv`) and `figures/hero_ptfv1_agreement.png`.
+Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_uv/fold_01..10.npy`, `rpeaks_500hz.npz`, `beats_500hz.npz` (`(13377, 12, 476)`), `features_self.parquet`, `track_b_ptbxl_plus.parquet` (`(13377, 1544)`), `tabular_preds_*.npz`, and `artifacts/outliers/*.png`. Tracked summaries/audits live in `artifacts/` (`tabular_*`, `split_audit.json`, `shuffled_label_test.csv`, `agreement_*`) and `figures/` (`hero_ptfv1_agreement.png`, `tabular_ladder_ablation*.png`, `tabular_odds_ratios_fs4*.png`).
 
 ## Roadmap
 
@@ -148,15 +195,15 @@ Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_
 | 1–4 | Cohort audit, 500 Hz QC/filtering, median beats, PTFV1/IAB/QTc/LVH | Complete (`v0.3.0`) |
 | 5 | Agreement vs. PTB-XL+ (Bland-Altman, ICC, top-10 outlier audit, fixes, Track B, hero figure) | Complete (`v0.5.0`) |
 | 6 | Anti-leakage & anti-overfit protocol (`src/protocol.py`, guards, shuffled-label tests) | Complete (`v0.6.0`) |
-| 7 | Tabular ladder (`Rule`, `ElasticNet`, `CatBoost`, `LGBM`, `XGB`) on Track A vs Track B | Next |
-| 8–10 | `1D-SE-ResNet`, `CNN-Conformer`, `Hybrid`, locked Fold 10 eval & one-pager | Planned |
+| 7 | Tabular ladder (`FS1–FS5`: `Rule`, `LogReg/Spline`, `CatBoost`, `LGBM`, `XGB`, `ResMLP`, `Blend`) on `y_primary`, `y_aux_lvh`, `y_aux_mi` | Complete (`v0.7.0`) |
+| 8–10 | `1D-SE-ResNet`, `CNN-Conformer`, `Hybrid`, locked Fold 10 eval & one-pager | Next |
 
 ## Open Checks & Limitations
 
 - `LAO/LAE` labels are PTB-XL ECG statements, not echo LAVI; Fold 10 (`23` post-QC positives) carries wide CIs.
 - Resolved in Step 5 (`v0.5.0`): `pre-P` vs `PR-base` PTFV1 reference (`pre-P` locked), `~11 ms` / `~27 ms` tangent `QT` / `QTc` gap (methodological tangent vs return-to-baseline; constant `~-27 ms` bias, `SD = 15.1–16.2 ms`, no offset added), and `40 Hz` LP softening check on `Sokolow-Lyon` (`bias = +48.8 / +62.8 µV`, `ICC = 0.871 / 0.864`).
-- Still open for modeling/error analysis: elevated `p_macruz_index` (`2.04`) and `p_wave_dispersion_ms` (`54.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), and rare `ST`-depression `T_pk` locks or U-wave `T_end` extensions on individual records.
-- Step 7 modeling notes: raw `class_weight="balanced"` Brier (`0.1247`) is uncalibrated pending Fold 9 Platt scaling; Track B (`1,532` cols) benefits from a compact core subset alongside full regularized baselines to avoid `p >> n_pos` overfitting.
+- Resolved in Step 7 (`v0.7.0`): nested-OOF Platt calibration cut `y_primary` Brier from `0.1247 → 0.0178–0.0183` (`ECE = 0.0014–0.0038`); compact matched `FS5` (`36` cols) avoided `1,532`-column `p >> n_pos` overfitting, though `FS5` `Sokolow-Lyon` (`S_Amp_V1`-only) understates `LVH` on `QS` patterns unless `Q_Amp_V1` is included (`0.843/0.837 → 0.903/0.902`).
+- Still open for modeling/error analysis: elevated `p_macruz_index` (`2.04`) and `p_wave_dispersion_ms` (`54.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), rare `ST`-depression `T_pk` locks or U-wave `T_end` extensions on individual records, and Step 9 subgroup checks excluding `LVH/RVH` (`FS3 → FS4` gain on `y_primary` may partially reflect `25.6%` `LVH` co-occurrence).
 - Research benchmark only; not intended for clinical diagnosis or patient management.
 
 ## License & Contact

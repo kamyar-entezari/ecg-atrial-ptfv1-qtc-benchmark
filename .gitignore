@@ -43,3 +43,8 @@ artifacts/*
 !artifacts/agreement_outliers_top10.csv
 !artifacts/split_audit.json
 !artifacts/shuffled_label_test.csv
+!artifacts/tabular_ladder_*.csv
+!artifacts/tabular_rules_*.csv
+!artifacts/tabular_odds_ratios_*.csv
+!artifacts/tabular_paired_delong_*.csv
+!artifacts/tabular_audit_*.json

@@ -1,0 +1,227 @@
+{
+  "target": "y_aux_lvh",
+  "fold10_touched": false,
+  "optuna_trials_per_tree": 30,
+  "feature_sets": {
+    "FS1": [
+      "ptfv1_classic_uv_ms",
+      "ptfv1_gt_4000",
+      "ptfv1_gt_5000"
+    ],
+    "FS2": [
+      "ptfv1_classic_uv_ms",
+      "age_clean",
+      "sex"
+    ],
+    "FS3": [
+      "age_clean",
+      "sex",
+      "ptfv1_classic_uv_ms",
+      "ptfv1_area_uv_ms",
+      "ptfv1_neg_dur_ms",
+      "ptfv1_neg_amp_uv",
+      "p_dur_global_ms",
+      "p_dur_II_ms",
+      "p_dur_II_dwt_ms",
+      "p_wave_dispersion_ms",
+      "p_amp_II_uv",
+      "pr_interval_ms",
+      "pr_segment_ms",
+      "p_macruz_index"
+    ],
+    "FS4": [
+      "age_clean",
+      "sex",
+      "ptfv1_classic_uv_ms",
+      "ptfv1_area_uv_ms",
+      "ptfv1_neg_dur_ms",
+      "ptfv1_neg_amp_uv",
+      "p_dur_global_ms",
+      "p_dur_II_ms",
+      "p_dur_II_dwt_ms",
+      "p_wave_dispersion_ms",
+      "p_amp_II_uv",
+      "pr_interval_ms",
+      "pr_segment_ms",
+      "p_macruz_index",
+      "qt_global_ms",
+      "qtc_hodges_ms",
+      "qrs_dur_ms",
+      "tpe_global_ms",
+      "tpe_V5_ms",
+      "tpe_V2_ms",
+      "sokolow_lyon_uv",
+      "cornell_uv",
+      "peguero_uv",
+      "hr_bpm",
+      "median_rr_ms"
+    ],
+    "FS5": [
+      "age_clean",
+      "sex",
+      "unig_p_term_v1_uv_ms",
+      "unig_ptfv1_negprod_uv_ms",
+      "unig_pneg_dur_v1_ms",
+      "unig_pneg_amp_v1_uv",
+      "unig_p_area_v1",
+      "unig_p_morph_v1",
+      "unig_p_dur_global_ms",
+      "unig_p_dur_II_ms",
+      "unig_p_amp_II_uv",
+      "unig_pr_int_ms",
+      "unig_qrs_dur_ms",
+      "unig_qt_global_ms",
+      "unig_qtc_hodges_ms",
+      "unig_hr_bpm",
+      "unig_rr_mean_ms",
+      "unig_sokolow_lyon_uv",
+      "unig_cornell_uv",
+      "12sl_p_term_v1_uv_ms",
+      "12sl_ptfv1_negprod_uv_ms",
+      "12sl_pneg_dur_v1_ms",
+      "12sl_pneg_amp_v1_uv",
+      "12sl_p_area_v1",
+      "12sl_p_morph_v1",
+      "12sl_p_dur_global_ms",
+      "12sl_p_dur_II_ms",
+      "12sl_p_amp_II_uv",
+      "12sl_pr_int_ms",
+      "12sl_qrs_dur_ms",
+      "12sl_qt_global_ms",
+      "12sl_qtc_hodges_ms",
+      "12sl_hr_bpm",
+      "12sl_rr_mean_ms",
+      "12sl_sokolow_lyon_uv",
+      "12sl_cornell_uv"
+    ]
+  },
+  "fs5_note": "Matched FS4 equivalent using UNIG + 12SL ref_* only (Tp-e not exported in PTB-XL+).",
+  "blend": {
+    "linear_model": "FS4__LogReg_Spline",
+    "tree_model": "FS4__CatBoost",
+    "w_linear": 0.18,
+    "w_tree": 0.82,
+    "oof_auroc": 0.9397,
+    "oof_auprc": 0.6661,
+    "oof_brier_cal": 0.0381,
+    "oof_logloss_cal": 0.1345,
+    "oof_ece_cal": 0.0032,
+    "patient_auroc_mean": 0.939,
+    "f9_auroc": 0.9397,
+    "f9_auprc": 0.6965,
+    "f9_brier_cal": 0.0363,
+    "beats_best_single_auc": false,
+    "beats_best_single_logloss": true,
+    "accepted": false,
+    "delong_vs_linear": {
+      "auc_a": 0.9397,
+      "auc_b": 0.9314,
+      "diff": 0.0083,
+      "ci_lo": 0.0053,
+      "ci_hi": 0.0114,
+      "z": 5.352,
+      "p_value": 8.70758297042135e-08
+    },
+    "delong_vs_tree": {
+      "auc_a": 0.9397,
+      "auc_b": 0.9396,
+      "diff": 0.0001,
+      "ci_lo": -0.0006,
+      "ci_hi": 0.0007,
+      "z": 0.166,
+      "p_value": 0.8679523037364545
+    }
+  },
+  "platt_oof_to_f9_params": {
+    "FS1__LogReg_L2": {
+      "coef": 1.0948858595486415,
+      "intercept": -2.553717809795234
+    },
+    "FS1__LogReg_Spline": {
+      "coef": 1.0029058078805597,
+      "intercept": -2.553919312024043
+    },
+    "FS2__LogReg_L2": {
+      "coef": 1.0326507899557138,
+      "intercept": -2.5545008267340394
+    },
+    "FS2__LogReg_Spline": {
+      "coef": 0.9698381500263918,
+      "intercept": -2.5534779561647274
+    },
+    "FS3__LogReg_L2": {
+      "coef": 0.8529513100506285,
+      "intercept": -2.542267282988982
+    },
+    "FS3__LogReg_Spline": {
+      "coef": 0.8437459797930572,
+      "intercept": -2.5390543553891582
+    },
+    "FS3__CatBoost": {
+      "coef": 1.0362001537079555,
+      "intercept": -2.488981878066461
+    },
+    "FS3__LightGBM": {
+      "coef": 1.003702501628603,
+      "intercept": -2.4396008033107814
+    },
+    "FS3__XGBoost": {
+      "coef": 0.9910691806847909,
+      "intercept": -2.42827112916858
+    },
+    "FS3__ResTabularMLP": {
+      "coef": 0.7728101946367235,
+      "intercept": -2.4680187183534064
+    },
+    "FS4__LogReg_L2": {
+      "coef": 0.9429176673048109,
+      "intercept": -2.4847398022792397
+    },
+    "FS4__LogReg_Spline": {
+      "coef": 0.929278763529163,
+      "intercept": -2.4799264835415546
+    },
+    "FS4__CatBoost": {
+      "coef": 1.0222814751312221,
+      "intercept": -2.2467518270976012
+    },
+    "FS4__LightGBM": {
+      "coef": 1.0529435854073295,
+      "intercept": -2.3127413015677796
+    },
+    "FS4__XGBoost": {
+      "coef": 1.074955006973469,
+      "intercept": -2.281500300604558
+    },
+    "FS4__ResTabularMLP": {
+      "coef": 0.7979180910725406,
+      "intercept": -2.2978883139747635
+    },
+    "FS5__LogReg_L2": {
+      "coef": 0.9984005806684417,
+      "intercept": -2.493421161776542
+    },
+    "FS5__LogReg_Spline": {
+      "coef": 1.0411444739392672,
+      "intercept": -2.4888041747925453
+    },
+    "FS5__CatBoost": {
+      "coef": 0.9621035671405924,
+      "intercept": -2.126399475708852
+    },
+    "FS5__LightGBM": {
+      "coef": 0.9921166114891286,
+      "intercept": -2.2351466995918696
+    },
+    "FS5__XGBoost": {
+      "coef": 1.0569244435264862,
+      "intercept": -2.306466055526255
+    },
+    "FS5__ResTabularMLP": {
+      "coef": 0.8104788342630767,
+      "intercept": -2.358387947608233
+    }
+  },
+  "f9_deploy_platt": {},
+  "runtime_sec": 589.8
+}
