@@ -59,6 +59,12 @@ FEATURE_LABELS = {
     "median_rr_ms": "Median RR (ms)",
     "tpe_ms": "Tp–e Interval (ms)",
     "sex": "Sex (1=Female)",
+    "pr_segment_ms": "PR Segment (ms)",
+    "p_dur_II_dwt_ms": "Lead II P Dur. DWT (ms)",
+    "qt_global_ms": "Global QT (ms)",
+    "tpe_global_ms": "Global Tp–e (ms)",
+    "tpe_V5_ms": "Lead V5 Tp–e (ms)",
+    "tpe_V2_ms": "Lead V2 Tp–e (ms)",
 }
 
 
@@ -246,11 +252,11 @@ def make_fig1(
     t_full = (np.arange(beats_all.shape[2]) - pre_samples) * 2.0  # [-350, +600] ms
     t_roi = t_full[:168]  # [-350, -16] ms
 
-    # Shared V1 y-limits for fair visual comparison across both patients
+    # Shared V1 y-limits (extra top headroom so callout box clears the positive P-wave crest)
     g_neg, g_pos = int(neg_row["_gidx"]), int(pos_row["_gidx"])
     v1_stack = np.concatenate([beats_all[g_neg, idx_v1, :168], beats_all[g_pos, idx_v1, :168]])
     v1_lo = float(v1_stack.min()) - 42.0
-    v1_hi = float(v1_stack.max()) + 48.0
+    v1_hi = float(v1_stack.max()) + 75.0
 
     # Shared Lead II y-limits
     ii_stack = np.concatenate([beats_all[g_neg, idx_ii, :440], beats_all[g_pos, idx_ii, :440]])
@@ -302,8 +308,14 @@ def make_fig1(
             f"P dur = {p_dur:.0f} ms   |   QTc (Hodges) = {qtc_h:.1f} ms",
             transform=ax_ii.transAxes, ha="right", va="top", fontsize=7.6, color=OI["ink"],
             bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=OI["light"], alpha=0.95),
+            zorder=6,
         )
-        ax_ii.text(-185, ii_hi - 35, "Zoomed V1 ROI", fontsize=6.8, color=OI["blue"], ha="center", va="top")
+        ax_ii.text(
+            -185, ii_hi - 35, "Zoomed V1 ROI",
+            fontsize=6.8, color=OI["blue"], ha="center", va="top",
+            bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.90),
+            zorder=6,
+        )
         ax_ii.tick_params(labelbottom=True, labelsize=7.4)
         ax_ii.grid(alpha=0.18, color=OI["grid"])
         if col_i == 0:
@@ -332,29 +344,35 @@ def make_fig1(
             t_min = t_roi[neg_idx_min]
             y_min = float(sig_v1[neg_idx_min])
             y_br = min(y_min - 14.0, v1_lo + 30.0)
-            ax_v1.annotate("", xy=(t_seg[0], y_br), xytext=(t_seg[-1], y_br), arrowprops=dict(arrowstyle="<->", color=OI["vermilion"], lw=1.2))
-            ax_v1.annotate("", xy=(t_min, y_min), xytext=(t_min, 0.0), arrowprops=dict(arrowstyle="<->", color=OI["blue"], lw=1.15))
+            ax_v1.annotate("", xy=(t_seg[0], y_br), xytext=(t_seg[-1], y_br), arrowprops=dict(arrowstyle="<->", color=OI["vermilion"], lw=1.2), zorder=5)
+            ax_v1.annotate("", xy=(t_min, y_min), xytext=(t_min, 0.0), arrowprops=dict(arrowstyle="<->", color=OI["blue"], lw=1.15), zorder=5)
 
-        ax_v1.axvline((p_on - pre_samples) * 2.0, color=OI["blue"], ls="--", lw=1.05)
-        ax_v1.axvline((p_off - pre_samples) * 2.0, color=OI["blue"], ls="--", lw=1.05)
-        ax_v1.axvline((qrs_on - pre_samples) * 2.0, color=OI["vermilion"], ls=":", lw=1.15)
+        ax_v1.axvline((p_on - pre_samples) * 2.0, color=OI["blue"], ls="--", lw=1.05, zorder=2)
+        ax_v1.axvline((p_off - pre_samples) * 2.0, color=OI["blue"], ls="--", lw=1.05, zorder=2)
+        ax_v1.axvline((qrs_on - pre_samples) * 2.0, color=OI["vermilion"], ls=":", lw=1.15, zorder=2)
         ax_v1.set_xlim(t_roi[0], t_roi[-1])
         ax_v1.set_ylim(v1_lo, v1_hi)
         ax_v1.set_ylabel("Lead V1 (µV)" if col_i == 0 else "")
         ax_v1.tick_params(labelbottom=False)
         ax_v1.grid(alpha=0.18, color=OI["grid"])
 
-        # Crisp biophysical metrics callout with LaTeX subscripts
+        # Crisp biophysical metrics callout (plain text for PTFV1 avoids LaTeX space after comma)
         ax_v1.text(
-            0.025, 0.94,
+            0.025, 0.96,
             f"$D_{{\\mathrm{{neg}}}} = {d_neg:.0f}$ ms\n"
             f"$A_{{\\mathrm{{neg}}}} = {a_neg:.1f}$ µV\n"
-            f"$\\mathrm{{PTFV1}} = {ptfv1:,.0f}$ µV·ms",
-            transform=ax_v1.transAxes, ha="left", va="top", fontsize=8.0, color=OI["ink"],
-            bbox=dict(boxstyle="round,pad=0.35", fc="white", ec=accent, lw=1.15, alpha=0.96),
+            f"PTFV1 = {ptfv1:,.0f} µV·ms",
+            transform=ax_v1.transAxes, ha="left", va="top",
+            fontsize=7.3, linespacing=1.22, color=OI["ink"],
+            bbox=dict(boxstyle="round,pad=0.28", fc="white", ec=accent, lw=1.15, alpha=0.96),
+            zorder=6,
         )
+        # Legend placed in empty upper-right space so D_neg arrow is completely clear
         if col_i == 1:
-            ax_v1.legend(loc="lower left", fontsize=6.7, frameon=True, facecolor="white", edgecolor=OI["light"])
+            ax_v1.legend(
+                loc="upper right", bbox_to_anchor=(0.90, 0.96),
+                fontsize=6.5, frameon=True, facecolor="white", framealpha=0.95, edgecolor=OI["light"],
+            )
 
         # --- Row 2: Integrated Gradients |IG_V1| Heatmap Strip (d1_mt OOF) ---
         ax_ig = fig.add_subplot(gs[2, col_i], sharex=ax_v1)
@@ -433,7 +451,7 @@ def make_fig2(df_cv: pd.DataFrame, df_b_cv: pd.DataFrame, out_stem: Path) -> Non
         xl = np.quantile(mean_v, xlim_q)
         ax.set_xlim(xl[0], xl[1])
         ypad = 0.14 * (hi - lo)
-        ax.set_ylim(lo - ypad * 1.4, hi + ypad * 1.8)
+        ax.set_ylim(lo - ypad * 1.4, hi + ypad * 3.6)
         ax.set_xlabel(f"Mean of Self & {ref_lbl} ({unit})")
         ax.set_ylabel(f"Difference: Self − {ref_lbl} ({unit})")
         ax.set_title(title, pad=6)
@@ -445,7 +463,7 @@ def make_fig2(df_cv: pd.DataFrame, df_b_cv: pd.DataFrame, out_stem: Path) -> Non
             f"ICC(2,1) = {icc:.3f}\n"
             f"MAE = {mae:.1f} {unit}\n"
             f"Bias = {bias:+.1f} {unit}",
-            transform=ax.transAxes, ha="right", va="top", fontsize=7.2, color=OI["ink"],
+            transform=ax.transAxes, ha="right", va="top", fontsize=7.2, color=OI["ink"], alpha=0.98, zorder=8,
             bbox=dict(boxstyle="round,pad=0.30", fc="white", ec=OI["light"], alpha=0.95),
         )
         ax.legend(loc="lower left", fontsize=6.6, frameon=True, facecolor="white", edgecolor=OI["light"])
@@ -479,8 +497,16 @@ def make_fig2(df_cv: pd.DataFrame, df_b_cv: pd.DataFrame, out_stem: Path) -> Non
 
     ax3.axvline(4000, color=OI["orange"], ls="--", lw=1.8, zorder=5)
     ax3.axvline(5000, color=OI["ink"], ls="--", lw=1.8, zorder=5)
-    ax3.text(4000, 1.50, "4,000", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=OI["orange"])
-    ax3.text(5000, 1.50, "5,000", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color=OI["ink"])
+    ax3.text(
+        3820, 1.47, "4,000", ha="right", va="bottom",
+        fontsize=7.3, fontweight="bold", color=OI["orange"],
+        bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88),
+    )
+    ax3.text(
+        5180, 1.47, "5,000", ha="left", va="bottom",
+        fontsize=7.3, fontweight="bold", color=OI["ink"],
+        bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88),
+    )
 
     med_n, med_p = float(np.median(v_n)), float(np.median(v_p))
     f4_n, f4_p = 100.0 * float((v_n > 4000).mean()), 100.0 * float((v_p > 4000).mean())

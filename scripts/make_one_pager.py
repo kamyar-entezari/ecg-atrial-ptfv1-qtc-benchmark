@@ -84,99 +84,99 @@ def main() -> None:
   @page {{ size: A4 portrait; margin: 0mm; }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
-    width: 210mm; height: 296.5mm; overflow: hidden;
+    width: 210mm; min-height: 296mm;
     font-family: "Vazirmatn", "Segoe UI", "Tahoma", sans-serif;
     background: #FFFFFF; color: #0F172A;
-    font-size: 7.7pt; line-height: 1.38;
+    font-size: 6.9pt; line-height: 1.28;
   }}
   .page {{
-    width: 210mm; height: 296.5mm;
+    width: 210mm; height: 296mm;
     display: flex; flex-direction: column; justify-content: space-between;
   }}
   .header {{
     background: #0E1116; color: #F8FAFC;
-    padding: 5.5mm 8mm 4.5mm 8mm;
-    border-bottom: 1.1mm solid #00E676;
+    padding: 3.6mm 7mm 3.0mm 7mm;
+    border-bottom: 1.0mm solid #00E676;
     display: flex; justify-content: space-between; align-items: center;
   }}
   .header h1 {{
-    font-size: 13.0pt; font-weight: 800; letter-spacing: -0.1px; margin-bottom: 1mm;
+    font-size: 12.0pt; font-weight: 800; letter-spacing: -0.1px; margin-bottom: 0.7mm;
   }}
   .header .sub {{
-    font-size: 7.6pt; color: #CBD5E1; direction: ltr; text-align: right;
+    font-size: 7.0pt; color: #CBD5E1; direction: ltr; text-align: right;
     font-family: "IBM Plex Mono", "Consolas", monospace;
   }}
   .header .author {{
-    text-align: left; direction: ltr; font-size: 7.1pt; color: #E2E8F0; line-height: 1.45;
+    text-align: left; direction: ltr; font-size: 6.6pt; color: #E2E8F0; line-height: 1.35;
   }}
-  .header .author b {{ color: #00E676; font-size: 8.1pt; }}
+  .header .author b {{ color: #00E676; font-size: 7.6pt; }}
   .header .author a {{ color: #93C5FD; text-decoration: none; }}
   .body {{
-    padding: 3.5mm 7mm 2mm 7mm;
-    flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 2.3mm;
+    padding: 2.2mm 6mm 1.6mm 6mm;
+    flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 1.5mm;
   }}
   .intro {{
-    background: #F8FAFC; border-right: 1.1mm solid #0072B2;
-    padding: 2.4mm 3.4mm; border-radius: 1mm; font-size: 7.45pt; color: #1E293B;
+    background: #F8FAFC; border-right: 1.0mm solid #0072B2;
+    padding: 1.7mm 3.0mm; border-radius: 1mm; font-size: 6.75pt; color: #1E293B; line-height: 1.28;
   }}
   .kpis {{
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4mm;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.0mm;
   }}
   .kpi {{
-    border: 0.25mm solid #CBD5E1; border-top: 0.9mm solid #0072B2;
-    border-radius: 1.2mm; padding: 1.9mm 2.3mm; text-align: center; background: #FFFFFF;
+    border: 0.25mm solid #CBD5E1; border-top: 0.8mm solid #0072B2;
+    border-radius: 1.2mm; padding: 1.3mm 1.8mm; text-align: center; background: #FFFFFF;
   }}
   .kpi.g {{ border-top-color: #009E73; }}
   .kpi.o {{ border-top-color: #D55E00; }}
   .kpi.p {{ border-top-color: #0E1116; }}
   .kpi .val {{
     font-family: "IBM Plex Mono", "Consolas", monospace;
-    font-size: 11.4pt; font-weight: 800; color: #0F172A; direction: ltr;
+    font-size: 10.2pt; font-weight: 800; color: #0F172A; direction: ltr;
   }}
-  .kpi .lbl {{ font-size: 6.45pt; color: #475569; margin-top: 0.4mm; }}
+  .kpi .lbl {{ font-size: 5.95pt; color: #475569; margin-top: 0.25mm; line-height: 1.22; }}
   .fig-card {{
     border: 0.22mm solid #E2E8F0; border-radius: 1.2mm;
-    padding: 1.5mm 2mm 1.3mm 2mm; background: #FFFFFF;
+    padding: 1.0mm 1.6mm 0.9mm 1.6mm; background: #FFFFFF;
   }}
   .fig-card img {{
-    width: 100%; display: block; object-fit: contain; margin: 0 auto;
+    width: 100%; max-width: 100%; height: auto; display: block; object-fit: contain; margin: 0 auto;
   }}
-  .fig-card.f1 img {{ max-height: 61mm; }}
-  .fig-card.f2 img {{ max-height: 44mm; }}
-  .fig-card.f3 img {{ max-height: 46mm; }}
+  .fig-card.f1 img {{ max-height: 53mm; }}
+  .fig-card.f2 img {{ max-height: 41mm; }}
+  .fig-card.f3 img {{ max-height: 42mm; }}
   .cap {{
-    font-size: 6.4pt; color: #475569; margin-top: 0.9mm; line-height: 1.32;
+    font-size: 5.9pt; color: #475569; margin-top: 0.5mm; line-height: 1.24;
   }}
   .cap b {{ color: #0F172A; }}
   table {{
-    width: 100%; border-collapse: collapse; font-size: 6.65pt; margin-top: 0.6mm;
+    width: 100%; border-collapse: collapse; font-size: 6.15pt; margin-top: 0.4mm;
   }}
   th {{
     background: #0F172A; color: #F8FAFC; font-weight: 700;
-    padding: 1.35mm 1.8mm; text-align: right; border: 0.15mm solid #334155;
+    padding: 1.0mm 1.5mm; text-align: right; border: 0.15mm solid #334155;
   }}
   th.num, td.num {{ text-align: center; font-family: "IBM Plex Mono", "Consolas", monospace; }}
   td {{
-    padding: 1.1mm 1.8mm; border: 0.15mm solid #CBD5E1; color: #0F172A;
+    padding: 0.8mm 1.5mm; border: 0.15mm solid #CBD5E1; color: #0F172A;
   }}
   tr:nth-child(even) td {{ background: #F8FAFC; }}
   tr.hl td {{ background: #ECFDF5 !important; }}
   tr.champ td {{ background: #EFF6FF !important; }}
   .sec-title {{
-    font-size: 7.4pt; font-weight: 800; color: #0F172A;
-    border-bottom: 0.4mm solid #0072B2; padding-bottom: 0.5mm; margin-bottom: 0.6mm;
+    font-size: 6.9pt; font-weight: 800; color: #0F172A;
+    border-bottom: 0.4mm solid #0072B2; padding-bottom: 0.4mm; margin-bottom: 0.4mm;
   }}
   .notes {{
-    display: grid; grid-template-columns: 1.3fr 1fr; gap: 2.5mm; font-size: 6.4pt; color: #334155;
+    display: grid; grid-template-columns: 1.3fr 1fr; gap: 2.0mm; font-size: 5.95pt; color: #334155; line-height: 1.26;
   }}
   .note-box {{
-    background: #F8FAFC; border: 0.2mm solid #E2E8F0; border-radius: 1mm; padding: 1.6mm 2.3mm;
+    background: #F8FAFC; border: 0.2mm solid #E2E8F0; border-radius: 1mm; padding: 1.2mm 2.0mm;
   }}
   .footer {{
     background: #0E1116; color: #E2E8F0;
-    padding: 2.6mm 8mm; font-size: 6.9pt;
+    padding: 2.0mm 7mm; font-size: 6.5pt;
     border-top: 0.8mm solid #FF5A36;
-    display: flex; justify-content: space-between; align-items: center; gap: 4mm;
+    display: flex; justify-content: space-between; align-items: center; gap: 3mm;
   }}
   .footer .cta {{ color: #FFFFFF; font-weight: 700; }}
   .footer .meta {{ direction: ltr; font-family: "IBM Plex Mono", "Consolas", monospace; font-size: 6.45pt; color: #93C5FD; white-space: nowrap; }}

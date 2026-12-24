@@ -1,0 +1,83 @@
+{
+  "f18_classic_vs_qtc_hodges": {
+    "n": 10667,
+    "pearson_r": 0.0918,
+    "pearson_p": 2.0667394757437654e-21,
+    "spearman_r": 0.0812,
+    "spearman_p": 4.616351306857624e-17
+  },
+  "f18_classic_vs_qtc_fridericia": {
+    "n": 10667,
+    "pearson_r": 0.0856,
+    "pearson_p": 8.539626409437298e-19,
+    "spearman_r": 0.072,
+    "spearman_p": 9.543509876725948e-14
+  },
+  "f18_classic_vs_qtc_bazett": {
+    "n": 10667,
+    "pearson_r": 0.1497,
+    "pearson_p": 1.5929572855806772e-54,
+    "spearman_r": 0.1317,
+    "spearman_p": 1.7717432756752133e-42
+  },
+  "f18_classic_vs_qtc_hodges_II_dwt": {
+    "n": 10282,
+    "pearson_r": 0.1487,
+    "pearson_p": 6.602198416103219e-52,
+    "spearman_r": 0.1412,
+    "spearman_p": 5.992000099710733e-47
+  },
+  "f18_area_vs_qtc_hodges": {
+    "n": 10667,
+    "pearson_r": 0.105,
+    "pearson_p": 1.4844753995955472e-27,
+    "spearman_r": 0.0881,
+    "spearman_p": 7.917164976841932e-20
+  },
+  "f18_partial_spearman_adj": {
+    "adj_cols": [
+      "age_clean",
+      "sex",
+      "hr_bpm",
+      "is_lvh",
+      "is_bbb"
+    ],
+    "r": 0.0614,
+    "p": 2.1735525127893455e-10
+  },
+  "f18_in_lao_neg": {
+    "n": 10452,
+    "pearson_r": 0.0767,
+    "pearson_p": 4.210511723751162e-15,
+    "spearman_r": 0.0689,
+    "spearman_p": 1.7929736205873271e-12
+  },
+  "f18_in_lao_pos": {
+    "n": 215,
+    "pearson_r": -0.0161,
+    "pearson_p": 0.8146528359103868,
+    "spearman_r": 0.0025,
+    "spearman_p": 0.9704573192671894
+  },
+  "f10_classic_vs_qtc_hodges": {
+    "n": 1347,
+    "pearson_r": 0.0839,
+    "pearson_p": 0.0020610565114513465,
+    "spearman_r": 0.055,
+    "spearman_p": 0.04350801932683224
+  },
+  "trackb_unig_negprod_vs_qtc_h": {
+    "n": 10704,
+    "pearson_r": 0.0121,
+    "pearson_p": 0.21251390327415298,
+    "spearman_r": 0.0157,
+    "spearman_p": 0.10469257544574598
+  },
+  "trackb_12sl_negprod_vs_qtc_h": {
+    "n": 10705,
+    "pearson_r": 0.0889,
+    "pearson_p": 2.9955915016196395e-20,
+    "spearman_r": 0.0913,
+    "spearman_p": 2.99800346406798e-21
+  }
+}

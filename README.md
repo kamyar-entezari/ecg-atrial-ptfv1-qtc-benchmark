@@ -94,15 +94,15 @@ All models are trained strictly on **Folds 1–8** (`N = 10,705`, `n+ = 219`); d
 | Feature | `n_valid` | `p50 [p25–p75]` | `p95` | Notes |
 |---|---:|---:|---:|---|
 | `beat_resid_uv_V1` (µV) | 13,377 | `7.96 [6.71–9.73]` | `14.45` | Atrial-zone residual noise |
-| `ptfv1_classic_uv_ms` (pre-P) | 13,340 | `3347.4 [1714.3–5354.7]` | `9825.4` | `≥4000`: `5,343` (`40.05%`); `≥5000`: `3,825` (`28.67%`); `0`: `444` |
-| `ptfv1_classic_prbase_uv_ms` | 13,340 | `2800.8 [1145.9–5143.8]` | `10068.5` | `≥4000`: `4,695` (`35.19%`) |
-| `ptfv1_area_uv_ms` (µV·ms) | 13,340 | `2089.2 [1145.1–3148.9]` | `5345.7` | Trapezoidal negative integral |
-| `p_dur_global_ms` / `p_dur_II_dwt_ms` | 13,340 / 12,990 | `108 [94–124]` / `114 [102–124]` | `154` / `143` | `p_macruz`: `2.04`; `p_disp`: `54.0 ms` |
-| `pr_interval_ms` / `qrs_dur_ms` | 13,335 / 13,377 | `162 [146–180]` / `92 [86–102]` | `210` / `138` | QRS `p95` includes BBB |
-| `qtc_hodges_ms` (`II` / `V5` / `II_dwt`) | 13,354 | `388.7 [375.0–404.2]` | `435.8` | `II`: `389.2`; `V5`: `387.8`; `II_dwt`: `400.2`; `Bazett`: `400.1` |
-| `sokolow_lyon_uv` (`cornell` / `peguero`) | 13,377 | `2123.5 [1666.7–2656.1]` | `3697.6` | `cornell`: `1400.5`; `peguero`: `1790.3` |
+| `ptfv1_classic_uv_ms` (pre-P) | 13,348 | `3357.2` `[1714.3–5354.7*]` | `9825.4*` | `≥4000`: `5,379` (`40.30%`); `≥5000`: `3,793` (`28.42%`); `0`: `444*` |
+| `ptfv1_classic_prbase_uv_ms` | 13,340* | `2800.8 [1145.9–5143.8]*` | `10068.5*` | `≥4000`: `4,695` (`35.19%`)* |
+| `ptfv1_area_uv_ms` (µV·ms) | 13,340* | `2089.2 [1145.1–3148.9]*` | `5345.7*` | Trapezoidal negative integral |
+| `p_dur_global_ms` / `p_dur_II_dwt_ms` | 13,340* / 12,990* | `102.0` `[94–124*]` / `114 [102–124]*` | `154*` / `143*` | `p_macruz`: `1.96`; `p_disp`: `52.0 ms` |
+| `pr_interval_ms` / `qrs_dur_ms` | 13,335* / 13,377 | `162 [146–180]*` / `92 [86–102]*` | `210*` / `138*` | QRS `p95` includes BBB |
+| `qtc_hodges_ms` (`II` / `V5` / `II_dwt`) | 13,354* | `388.7 [375.0–404.2]*` | `435.8*` | `II`: `389.2`; `V5`: `387.8`; `II_dwt`: `400.2`; `Bazett`: `400.1`* |
+| `sokolow_lyon_uv` (`cornell` / `peguero`) | 13,377 | `2123.5 [1666.7–2656.1]*` | `3697.6*` | `cornell`: `1400.5`; `peguero`: `1790.3`* |
 
-*Initial `v0.3.0` distributions above. Unadjusted median `ptfv1_classic_uv_ms` is `3301.6` (`LAO/LAE=0`) vs. `7446.8 µV·ms` (`LAO/LAE=1`, `~2.26×`); not yet adjusted for age, sex, or LVH. After the Step 5 audit fixes (`Pass 0` R-peak re-centering + `thr_p_on: 0.08 → 0.12`): `p_wave_valid = 13,348`, `qt_valid = 13,356`, `p_dur_global_ms` median `102.0 ms`, `ptfv1_classic_uv_ms` median `3357.2 µV·ms`.*
+*`*` = initial `v0.3.0` snapshot values (`p_wave_valid = 13,340`, `qt_valid = 13,354`), retained where not reprinted post-patch. Post-patch values synced directly from `data/processed/features_self.parquet` after Step 5 fixes (`Pass 0` R-peak re-centering + `thr_p_on: 0.08 → 0.12`): `p_wave_valid = 13,348`, `qt_valid = 13,356`, `ptfv1_classic_uv_ms` (`n = 13,348`, median `3357.2 µV·ms`, `≥4000`: `5,379` [`40.30%`], `≥5000`: `3,793` [`28.42%`]), `p_dur_global_ms` median `102.0 ms`, `p_macruz_index` median `1.96`, and `p_wave_dispersion_ms` median `52.0 ms`. Unadjusted `v0.3.0` median `ptfv1_classic_uv_ms` was `3301.6` (`LAO/LAE=0`) vs. `7446.8 µV·ms` (`LAO/LAE=1`, `~2.26×`); not adjusted for age, sex, or LVH.*
 
 ## Step 5: PTB-XL+ Agreement, Outlier Audit & Track B (`src/agreement.py`)
 
@@ -126,7 +126,7 @@ Two-stage workflow: `--inspect` verified exact schemas, units (`feature_descript
 | `QRS_dur` (ms) | `0.943 / 0.937` | `0.904 / 0.838 / 0.897` | `5.7 / +0.3` | `0.897 / 0.819 / 0.886` | `6.1 / -1.6` |
 | `Sokolow-Lyon` (µV) | `0.979 / 0.979` | `0.868 / 0.860 / 0.864` | `221.5 / +62.8` | `0.874 / 0.869 / 0.871` | `207.9 / +48.8` |
 | `QT_global` (ms) | `0.930 / 0.929` | `0.898 / 0.932 / 0.660` | `28.0 / -27.0` | `0.904 / 0.930 / 0.657` | `28.8 / -27.8` |
-| `QTc_Hodges` (ms) | `0.869 / 0.865` | `0.830 / 0.880 / 0.517` | `27.9 / -26.9` | `0.828 / 0.868 / 0.493` | `28.1 / -27.0` |
+| `QTc_Hodges` (ms) | `0.869 / 0.865` | `0.829 / 0.880 / 0.517` | `27.9 / -26.9` | `0.828 / 0.868 / 0.493` | `28.1 / -27.0` |
 | `QTc_Fridericia` / `Bazett` (ms) | — | — | — | `0.832 / 0.878 / 0.496` · `0.854 / 0.896 / 0.542` | `29.4 / -28.2` · `29.7 / -28.4` |
 | `HR` (bpm) / `RR_mean` (ms) | — | `0.993 / 0.995 / 0.993` | `0.58 / +0.04` | `0.994 / 0.996 / 0.993` · `0.995 / 0.996 / 0.995` | `0.73 / +0.53` · `5.7 / -0.2` |
 
@@ -391,7 +391,7 @@ Local outputs (gitignored): `data/processed/cohort_primary.csv`, `signals_clean_
 - Resolved in Step 7 (`v0.7.0`): nested-OOF Platt calibration cut `y_primary` Brier from `0.1247 → 0.0178–0.0183` (`ECE = 0.0014–0.0038`); compact matched `FS5` (`36` cols) avoided `1,532`-column `p >> n_pos` overfitting, though `FS5` `Sokolow-Lyon` (`S_Amp_V1`-only) understates `LVH` on `QS` patterns unless `Q_Amp_V1` is included (`0.843/0.837 → 0.903/0.902`).
 - Noted in Step 8 (`v0.8.0`): (1) `D1` crop `[0:168]` (`[-350, -14] ms`) removes all `P_on` clipping (`10 → 0`) but overlaps early QRS onset in `10,678 / 10,705` (`99.75%`) Folds 1–8 ECGs (`qrs_on_idx` median `154`, **`28.0 ms` median slice**), explaining `d1_mt`'s `0.9256` on `MI` via Q-wave onset; (2) cross-fold `PCA8` embedding fusion (`D4_Hybrid_LogReg_PCA8_*`) mixes unaligned fold rotations and is excluded in favor of rotation-invariant OOF logit fusion; (3) `d2_conf vs d2_cnn` confounds attention with parameter count (`226K` vs `32K`).
 - Resolved / noted in Step 9 (`v0.9.0`): (1) LVH confounding ruled out (`No LVH/RVH` AUROC `0.9096` vs `LVH=1` `0.8295`); (2) `d1_mt` V1 Integrated Gradients confirmed `65.87%` median attribution mass on terminal negative P-wave (`p_term_neg_v1`) and quantified `19.45%` median mass on early QRS onset; (3) on Fold 10 (`23` pos), `d1_mt` (`0.9123`) outperformed the pre-registered `D4_Hybrid_LogReg_Logit` (`0.8555`) because delineation-sensitive `FS4` dropped to `0.8105` (e.g., `FN #1 ecg 12692` with `PTFV1 = 0`, `p_dur = 40 ms`); (4) `Age ≥ 60` (`0.8351` CV / `0.7651` F10) remains harder than `Age < 60` (`0.9713` / `0.9642`) due to age-related background atrial remodeling.
-- Remaining delineation items for future external-hospital work: elevated `p_macruz_index` (`2.04`) and `p_wave_dispersion_ms` (`54.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), and rare delineation misses (`FN #1` / `QTc NaN` in `FN #5`).
+- Remaining delineation items for future external-hospital work: elevated `p_macruz_index` (`1.96`) and `p_wave_dispersion_ms` (`52.0 ms`), `P_dur_global` variance (`r = 0.248–0.307` vs commercial ceiling `0.511`), and rare delineation misses (`FN #1` / `QTc NaN` in `FN #5`).
 - Research benchmark only; not intended for clinical diagnosis or patient management.
 
 ## License & Contact

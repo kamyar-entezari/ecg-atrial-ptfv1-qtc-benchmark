@@ -59,3 +59,4 @@ artifacts/*
 !figures/fig*.png
 !figures/fig*.svg
 !reports/one_pager.pdf
+!artifacts/confounder_*.json

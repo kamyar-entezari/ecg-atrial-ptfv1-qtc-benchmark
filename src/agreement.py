@@ -662,7 +662,14 @@ def plot_hero_figure(
     beat = _zero_beat_pre_p(beats_npz["beats"][bidx].astype(np.float64), p_on)
 
     t_ms = (np.arange(beat.shape[1]) - pre_s) * dt_ms
-    wmask = (t_ms >= -270) & (t_ms <= 20)
+    t_pon = (p_on - pre_s) * dt_ms
+    t_poff = (p_off - pre_s) * dt_ms
+    t_qon = (qrs_on - pre_s) * dt_ms
+
+    # Expand left x-limit dynamically so P_on line and label stay well inside the frame
+    x_lo = max(float(t_ms[0]), min(-270.0, t_pon - 28.0))
+    x_hi = 15.0
+    wmask = (t_ms >= x_lo) & (t_ms <= 20.0)
     tw = t_ms[wmask]
     v1_w = beat[lead_to_idx["V1"], wmask]
     ii_w = beat[lead_to_idx["II"], wmask]
@@ -672,20 +679,23 @@ def plot_hero_figure(
     plt.rcParams.update({"font.family": "DejaVu Sans", "axes.spines.top": False, "axes.spines.right": False})
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.1), dpi=220, facecolor="white")
 
-    # Panel A: Annotated Lead V1 Median Beat
-    ax1.axhline(0.0, color="#94a3b8", lw=1.0, ls="-", alpha=0.8)
-    ax1.plot(tw, ii_w, color="#94a3b8", lw=1.1, ls="--", alpha=0.7, label="Lead II (context)")
-    ax1.plot(tw, v1_w, color="#0f172a", lw=2.0, label="Lead V1 median beat")
-    ax1.axvline((p_on - pre_s) * dt_ms, color="#0284c7", lw=1.2, ls="--")
-    ax1.axvline((p_off - pre_s) * dt_ms, color="#0284c7", lw=1.2, ls="--")
-    ax1.axvline((qrs_on - pre_s) * dt_ms, color="#16a34a", lw=1.1, ls=":")
+    # Compute y-limits first so labels and info box sit cleanly clear of curves & legend
+    y_lim_lo = min(-185.0, float(np.min(v1_w[tw <= -35.0])) * 1.95)
+    y_lim_hi = max(185.0, float(np.max(ii_w[tw <= -35.0])) * 1.48)
+    y_lbl = y_lim_hi - 0.19 * (y_lim_hi - y_lim_lo)
+    lbl_bg = dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="none", alpha=0.90)
 
-    t_pon = (p_on - pre_s) * dt_ms
-    t_poff = (p_off - pre_s) * dt_ms
-    t_qon = (qrs_on - pre_s) * dt_ms
-    ax1.text(t_pon, 145, "P_on", fontsize=7.5, color="#0284c7", ha="center", va="bottom", fontweight="bold")
-    ax1.text(t_poff, 145, "P_off", fontsize=7.5, color="#0284c7", ha="center", va="bottom", fontweight="bold")
-    ax1.text(t_qon + 2, 145, "QRS_on", fontsize=7.2, color="#16a34a", ha="left", va="bottom")
+    # Panel A: Annotated Lead V1 Median Beat
+    ax1.axhline(0.0, color="#94a3b8", lw=1.0, ls="-", alpha=0.8, zorder=1)
+    ax1.plot(tw, ii_w, color="#94a3b8", lw=1.1, ls="--", alpha=0.72, label="Lead II (context)", zorder=3)
+    ax1.plot(tw, v1_w, color="#0f172a", lw=2.0, label="Lead V1 median beat", zorder=4)
+    ax1.axvline(t_pon, color="#0284c7", lw=1.2, ls="--", zorder=2)
+    ax1.axvline(t_poff, color="#0284c7", lw=1.2, ls="--", zorder=2)
+    ax1.axvline(t_qon, color="#16a34a", lw=1.1, ls=":", zorder=2)
+
+    ax1.text(t_pon + 3, y_lbl, "P_on", fontsize=7.5, color="#0284c7", ha="left", va="bottom", fontweight="bold", bbox=lbl_bg, zorder=6)
+    ax1.text(t_poff, y_lbl, "P_off", fontsize=7.5, color="#0284c7", ha="center", va="bottom", fontweight="bold", bbox=lbl_bg, zorder=6)
+    ax1.text(t_qon + 3, y_lbl, "QRS_on", fontsize=7.2, color="#16a34a", ha="left", va="bottom", bbox=lbl_bg, zorder=6)
 
     if span is not None:
         t_start = (p_on + span["start_f"] - pre_s) * dt_ms
@@ -694,46 +704,70 @@ def plot_hero_figure(
         y_min = float(v1_p[span["min_i"]])
         ts_fill = (p_on + np.concatenate(([span["start_f"]], np.arange(span["start_i"], span["end_i"] + 1), [span["end_f"]])) - pre_s) * dt_ms
         ys_fill = np.concatenate(([0.0], v1_p[span["start_i"] : span["end_i"] + 1], [0.0]))
-        ax1.fill_between(ts_fill, ys_fill, 0.0, color="#ef4444", alpha=0.25, hatch="///", edgecolor="#dc2626", lw=0.6)
+        ax1.fill_between(ts_fill, ys_fill, 0.0, color="#ef4444", alpha=0.25, hatch="///", edgecolor="#dc2626", lw=0.6, zorder=2)
+
         ax1.annotate(
             "",
             xy=(t_end, 16),
             xytext=(t_start, 16),
             arrowprops=dict(arrowstyle="<->", color="#b91c1c", lw=1.3),
+            zorder=5,
         )
-        ax1.text(0.5 * (t_start + t_end), 24, f"D = {span['neg_dur_ms']:.1f} ms", fontsize=7.8, color="#b91c1c", ha="center", fontweight="bold")
+        ax1.text(
+            0.5 * (t_start + t_end),
+            26,
+            f"D = {span['neg_dur_ms']:.1f} ms",
+            fontsize=7.8,
+            color="#b91c1c",
+            ha="center",
+            va="bottom",
+            fontweight="bold",
+            bbox=lbl_bg,
+            zorder=6,
+        )
         ax1.annotate(
             "",
             xy=(t_min, y_min),
             xytext=(t_min, 0.0),
             arrowprops=dict(arrowstyle="<->", color="#b91c1c", lw=1.3),
+            zorder=5,
         )
-        ax1.text(t_min + 3, 0.5 * y_min - 8, f"A = {span['neg_amp_uv']:.1f} uV", fontsize=7.8, color="#b91c1c", va="center", fontweight="bold")
+        ax1.text(
+            t_min,
+            0.40 * y_min,
+            f"A = {span['neg_amp_uv']:.1f} µV",
+            fontsize=7.6,
+            color="#b91c1c",
+            ha="center",
+            va="center",
+            fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#fecaca", lw=0.7, alpha=0.96),
+            zorder=7,
+        )
         box_txt = (
-            f"PTFV1 classic: {chosen['ptfv1_classic_uv_ms']:.0f} uV·ms\n"
-            f"PTFV1 area:    {chosen['ptfv1_area_uv_ms']:.0f} uV·ms\n"
+            f"PTFV1 classic: {chosen['ptfv1_classic_uv_ms']:.0f} µV·ms\n"
+            f"PTFV1 area:    {chosen['ptfv1_area_uv_ms']:.0f} µV·ms\n"
             f"P duration:    {chosen['p_dur_global_ms']:.0f} ms\n"
             f"ecg_id {eid} (Fold {int(chosen['strat_fold'])}, LAO/LAE+)"
         )
         ax1.text(
-            0.03,
-            0.05,
+            0.025,
+            0.035,
             box_txt,
             transform=ax1.transAxes,
-            fontsize=7.6,
+            fontsize=7.4,
             family="monospace",
             va="bottom",
-            bbox=dict(boxstyle="round,pad=0.4", facecolor="#f8fafc", edgecolor="#cbd5e1", lw=0.9),
+            bbox=dict(boxstyle="round,pad=0.38", facecolor="#f8fafc", edgecolor="#cbd5e1", lw=0.9, alpha=0.97),
+            zorder=6,
         )
 
-    y_lim_lo = min(-150.0, float(np.min(v1_w[tw <= -35])) * 1.45)
-    y_lim_hi = max(175.0, float(np.max(ii_w[tw <= -35])) * 1.45)
     ax1.set_ylim(y_lim_lo, y_lim_hi)
-    ax1.set_xlim(-270, 15)
+    ax1.set_xlim(x_lo, x_hi)
     ax1.set_xlabel("Time relative to R-peak (ms)", fontsize=9.5)
-    ax1.set_ylabel("Amplitude (uV, pre-P baseline = 0)", fontsize=9.5)
+    ax1.set_ylabel("Amplitude (µV, pre-P baseline = 0)", fontsize=9.5)
     ax1.set_title("A. Annotated Lead V1 Median Beat (500 Hz)", fontsize=11, fontweight="bold", pad=10)
-    ax1.legend(loc="upper left", fontsize=7.6, framealpha=0.9)
+    ax1.legend(loc="upper left", fontsize=7.6, framealpha=0.94, edgecolor="#cbd5e1")
     ax1.grid(alpha=0.22)
 
     # Panel B: Bland-Altman & ICC(2,1)
@@ -743,23 +777,23 @@ def plot_hero_figure(
     x, y = x[mask], y[mask]
     avg = 0.5 * (x + y)
     diff = x - y
-    unit = str(hero_comp.get("unit", ""))
+    unit = str(hero_comp.get("unit", "")).replace("uV*ms", "µV·ms").replace("uV", "µV")
     bias = hero_stats["bias_self_minus_ref"]
     loa_lo = hero_stats["loa_low_95"]
     loa_hi = hero_stats["loa_high_95"]
 
-    ax2.scatter(avg, diff, s=7, alpha=0.20, color="#0284c7", linewidths=0, rasterized=True)
-    ax2.axhline(0.0, color="#94a3b8", lw=0.9, ls=":")
-    ax2.axhline(bias, color="#0f172a", lw=1.6, ls="-", label=f"Bias = {bias:+.1f} {unit}")
-    ax2.axhline(loa_hi, color="#dc2626", lw=1.3, ls="--", label=f"+1.96 SD = {loa_hi:+.1f} {unit}")
-    ax2.axhline(loa_lo, color="#dc2626", lw=1.3, ls="--", label=f"-1.96 SD = {loa_lo:+.1f} {unit}")
+    ax2.scatter(avg, diff, s=7, alpha=0.20, color="#0284c7", linewidths=0, rasterized=True, zorder=2)
+    ax2.axhline(0.0, color="#94a3b8", lw=0.9, ls=":", zorder=1)
+    ax2.axhline(bias, color="#0f172a", lw=1.6, ls="-", label=f"Bias = {bias:+.1f} {unit}", zorder=3)
+    ax2.axhline(loa_hi, color="#dc2626", lw=1.3, ls="--", label=f"+1.96 SD = {loa_hi:+.1f} {unit}", zorder=3)
+    ax2.axhline(loa_lo, color="#dc2626", lw=1.3, ls="--", label=f"-1.96 SD = {loa_lo:+.1f} {unit}", zorder=3)
 
     # Trim extreme 0.3% visual outliers purely for axis readability (stats remain full n)
     y_lo, y_hi = np.percentile(diff, [0.3, 99.7])
-    x_lo, x_hi = np.percentile(avg, [0.3, 99.7])
+    x_lo_b, x_hi_b = np.percentile(avg, [0.3, 99.7])
     pad_y = max(10.0, 0.20 * (y_hi - y_lo))
     ax2.set_ylim(min(y_lo, loa_lo) - pad_y, max(y_hi, loa_hi) + pad_y)
-    ax2.set_xlim(x_lo, x_hi)
+    ax2.set_xlim(x_lo_b, x_hi_b)
 
     stat_txt = (
         f"n = {hero_stats['n']:,} (Folds 1-8)\n"
@@ -774,20 +808,20 @@ def plot_hero_figure(
         fontsize=7.7,
         family="monospace",
         va="top",
-        bbox=dict(boxstyle="round,pad=0.4", facecolor="#f8fafc", edgecolor="#cbd5e1", lw=0.9),
+        bbox=dict(boxstyle="round,pad=0.4", facecolor="#f8fafc", edgecolor="#cbd5e1", lw=0.9, alpha=0.96),
+        zorder=6,
     )
     ax2.set_xlabel(f"Mean of self and {hero_comp['source'].upper()} ({unit})", fontsize=9.5)
     ax2.set_ylabel(f"Difference: self - ref ({unit})", fontsize=9.5)
     ax2.set_title(f"B. Bland-Altman Agreement: {hero_comp['name']}", fontsize=11, fontweight="bold", pad=10)
-    ax2.legend(loc="lower right", fontsize=7.6, framealpha=0.9)
+    ax2.legend(loc="lower right", fontsize=7.6, framealpha=0.94, edgecolor="#cbd5e1")
     ax2.grid(alpha=0.22)
 
     fig.tight_layout(pad=1.6)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=220, facecolor="white")
+    fig.savefig(out_path, dpi=220, facecolor="white", bbox_inches="tight", pad_inches=0.10)
     plt.close(fig)
     return eid
-
 
 def run_agreement(cfg: dict[str, Any]) -> None:
     ag_cfg = cfg["agreement"]
