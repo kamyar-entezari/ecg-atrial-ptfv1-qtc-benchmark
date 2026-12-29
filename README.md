@@ -2,23 +2,18 @@
 
 ![Release](https://img.shields.io/badge/release-v1.0.0-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Fold 10](https://img.shields.io/badge/Fold%2010-locked-orange)
 
-500 Hz 12-lead ECG pipeline for extracting **PTFV1**, atrial conduction metrics, and **Hodges QTc**, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms (`UNIG`, `12SL`, `ECGDeli`), and leakage-controlled tabular, deep sequence, and hybrid models.
+Commercial ECG algorithms (UNIG, 12SL) silently drop purely negative V1 P-waves across **40.30%** of high-PTFV1 records. This leakage-controlled 500 Hz PTB-XL benchmark audits that failure mode and raises locked Fold 10 LAO/LAE AUROC from **0.6228** (classical PTFV1) to **0.9123** (`d1_mt`), with **56.08% mean / 65.87% median** of Lead V1 Integrated Gradients mass landing directly on the terminal negative P-wave (`p_term_neg_v1`).
 
-> **Research benchmark only** — not intended for clinical diagnosis or patient management. `LAO/LAE` labels in PTB-XL are ECG diagnostic statements, not echocardiographic left atrial volume index (`LAVI`).
-
-📄 **[Download One-Page Executive Summary (`reports/one_pager.pdf`)](reports/one_pager.pdf)** · [Model Table](#complete-model-comparison-y_primary-laolae) · [Step 5 Validation](#step-5-ptb-xl-agreement-outlier-audit--track-b-srcagreementpy) · [Step 9 Fold 10](#step-9-one-shot-locked-fold-10-evaluation-calibrationdca--xai-srcevaluate_finalpy)
-
-**Key Results (Locked Fold 10, `LAO/LAE`, `N = 1,352`, `n_pos = 23`):**
-- **Commercial algorithm bug:** `UNIG` and `12SL` silently mask `P_Term_V1 = 0` unless `P_Morph_V1 == 2`, dropping purely negative V1 P-waves (`3,725` UNIG, `2,132` 12SL) across `40.30%` (`5,379/13,348`) of `PTFV1 ≥ 4000 µV·ms` records.
-- **Clinical attribution:** Lead V1 Integrated Gradients (`d1_mt`, `n = 219`) puts **56.08% mean / 65.87% median** mass directly on the terminal negative P-wave (`p_term_neg_v1`).
+[One-Page PDF](reports/one_pager.pdf) · [Model Table](#complete-model-comparison-y_primary-laolae) · [Step 5 Validation](#step-5-ptb-xl-agreement-outlier-audit--track-b-srcagreementpy) · [Step 9 Fold 10](#step-9-one-shot-locked-fold-10-evaluation-calibrationdca--xai-srcevaluate_finalpy)
 
 | Model | Folds 1–8 OOF | Locked Fold 10 AUROC |
 | :--- | :---: | :---: |
-| Classical `PTFV1` (`>4000 / >5000`) | `0.7240 / 0.7448` | `0.6228` (continuous) |
-| Best Track A Tabular (`FS4 XGBoost`) | `0.9028` | `0.8105` |
-| Hybrid (`D4_Hybrid_LogReg_Logit`) | `0.9066` | `0.8555` |
-| Raw-Waveform DL (`d1_mt`, 3 seeds) | `0.8945` | **`0.9123`** `[0.8694–0.9500]` |
-| Track B Ceiling (`FS5 LogReg_Spline`) | — | **`0.9216`** `[0.8796–0.9551]` |
+| Classical PTFV1 (>4000 / >5000 µV·ms) | 0.7240 / 0.7448 | 0.6228 (continuous) |
+| Best Track A Tabular (FS4 XGBoost) | 0.9028 | 0.8105 |
+| Hybrid (D4 LogReg Logit) | 0.9066 | 0.8555 |
+| Raw-Waveform DL (`d1_mt`, 3 seeds) | 0.8945 | **0.9123** [0.8694–0.9500] |
+
+*Cohort: N = 1,352 ECGs (n_pos = 23) on locked Fold 10; UNIG/12SL mask `P_Term_V1 = 0` unless `P_Morph_V1 == 2` (3,725 UNIG, 2,132 12SL records). Research benchmark only, not for clinical diagnosis; PTB-XL LAO/LAE labels are ECG statements, not echocardiographic LAVI.*
 
 ![500 Hz V1 PTFV1 Anatomy & Integrated Gradients](figures/fig1_v1_ptfv1_anatomy.png)
 *v1.0.0 — complete & frozen on locked Fold 10. Full step-by-step audit and figures below.*
