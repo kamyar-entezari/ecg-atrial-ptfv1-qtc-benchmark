@@ -1,6 +1,6 @@
 # ECG Atrial PTFV1 & QTc Benchmark (`v1.0.0`)
 
-[https://img.shields.io/badge/release-v1.0.0-blue] [https://img.shields.io/badge/license-MIT-green] [https://img.shields.io/badge/Fold%2010-locked-orange]
+![Release](https://img.shields.io/badge/release-v1.0.0-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Fold 10](https://img.shields.io/badge/Fold%2010-locked-orange)
 
 500 Hz 12-lead ECG pipeline for extracting **PTFV1**, atrial conduction metrics, and **Hodges QTc**, benchmarked against clinical cutoffs (`4000`/`5000 µV·ms`), PTB-XL+ reference algorithms (`UNIG`, `12SL`, `ECGDeli`), and leakage-controlled tabular, deep sequence, and hybrid models.
 
@@ -20,7 +20,7 @@
 | Raw-Waveform DL (`d1_mt`, 3 seeds) | `0.8945` | **`0.9123`** `[0.8694–0.9500]` |
 | Track B Ceiling (`FS5 LogReg_Spline`) | — | **`0.9216`** `[0.8796–0.9551]` |
 
-[figures/fig1_v1_ptfv1_anatomy.png]
+![500 Hz V1 PTFV1 Anatomy & Integrated Gradients](figures/fig1_v1_ptfv1_anatomy.png)
 *v1.0.0 — complete & frozen on locked Fold 10. Full step-by-step audit and figures below.*
 
 ## Complete Model Comparison (`y_primary: LAO/LAE`)
@@ -119,7 +119,7 @@ All models are trained strictly on **Folds 1–8** (`N = 10,705`, `n+ = 219`); d
 Two-stage workflow: `--inspect` verified exact schemas, units (`feature_description.csv`), signs, and `ecg_id` overlap across `UNIG`, `12SL`, and `ECGDeli`; `--run` computed Pearson `r`, Spearman `ρ`, `MAE`, `RMSE`, Bland-Altman (`bias = self − ref`, `±1.96 SD_diff`, plus empirical 2.5–97.5% intervals and proportional bias), `ICC(2,1)` / `ICC(3,1)`, Cohen's `κ` at clinical cutoffs, and top-10 outlier plots. All audits and decisions run strictly on **Folds 1–8** (`n = 10,605–10,705`; Fold 9 logged separately in CSV; Fold 10 untouched).
 
 ![PTFV1 Hero Figure](figures/hero_ptfv1_agreement.png)
-[figures/fig2_ptbxl_plus_agreement.png]
+![PTB-XL+ Agreement & PTFV1 Distribution](figures/fig2_ptbxl_plus_agreement.png)
 
 ### Agreement vs. PTB-XL+ & Inter-Commercial Ceiling (`Folds 1–8`, post-patch)
 
@@ -282,7 +282,7 @@ Trained on an `NVIDIA GeForce RTX 4050 Laptop GPU` (`6.44 GB VRAM`, `bf16` AMP, 
 Unlocked **Fold 10 (`N = 1,352` ECGs, `1,242` patients; `y_primary = 23`, `y_aux_lvh = 96`, `y_aux_mi = 226`)** exactly **once** (`artifacts/fold10_unlock_log.json`, runtime `3,201.4s`) with **`D4_Hybrid_LogReg_Logit`** pre-registered as Track A champion before scoring. All confidence intervals use **2,000-sample patient-cluster bootstrap**, probability calibration (`Platt` primary + `Isotonic` sensitivity) is fit strictly on **Fold 9**, and operating thresholds are locked strictly on **Folds 1–8 OOF**. *(Minor `±0.002–0.007` OOF drift in frozen DL retrains vs. Step 8 reflects cuDNN non-determinism.)*
 
 ![Final Fold 10 ROC & PR](figures/final_roc_pr_fold10.png)
-[figures/fig3_benchmark_roc_shap.png]
+![Fold 10 Locked ROC, PR & SHAP](figures/fig3_benchmark_roc_shap.png)
 
 ### Locked Fold 10 vs. 8-Fold CV Discrimination & Calibration (`y_primary`)
 
