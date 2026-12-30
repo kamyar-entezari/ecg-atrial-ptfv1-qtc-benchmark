@@ -13,3 +13,5 @@ torch==2.12.1+cu132
 tqdm==4.67.3
 wfdb==4.3.1
 xgboost==3.4.1
+scikit-learn==1.8.0
+pypdf
