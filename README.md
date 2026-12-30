@@ -2,7 +2,7 @@
 
 ![Release](https://img.shields.io/badge/release-v1.0.0-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Fold 10](https://img.shields.io/badge/Fold%2010-locked-orange)
 
-Commercial ECG algorithms (UNIG, 12SL) silently drop purely negative V1 P-waves across **40.30%** of high-PTFV1 records. This leakage-controlled 500 Hz PTB-XL benchmark audits that failure mode and raises locked Fold 10 LAO/LAE AUROC from **0.6228** (classical PTFV1) to **0.9123** (`d1_mt`), with **56.08% mean / 65.87% median** of Lead V1 Integrated Gradients mass landing directly on the terminal negative P-wave (`p_term_neg_v1`).
+Commercial ECG algorithms (UNIG, 12SL) silently drop purely negative V1 P-waves across **3,725 records in UNIG (27.91%)** and **2,132 records in 12SL (15.97%)** (of 13,348 valid-P records). This leakage-controlled 500 Hz PTB-XL benchmark audits that failure mode and raises locked Fold 10 LAO/LAE AUROC from **0.6228** (classical PTFV1) to **0.9123** (`d1_mt`), with **56.08% mean / 65.87% median** of Lead V1 Integrated Gradients mass landing directly on the terminal negative P-wave (`p_term_neg_v1`).
 
 [One-Page PDF](reports/one_pager.pdf) · [Model Table](#complete-model-comparison-y_primary-laolae) · [Step 5 Validation](#step-5-ptb-xl-agreement-outlier-audit--track-b-srcagreementpy) · [Step 9 Fold 10](#step-9-one-shot-locked-fold-10-evaluation-calibrationdca--xai-srcevaluate_finalpy)
 
@@ -92,22 +92,22 @@ All models are trained strictly on **Folds 1–8** (`N = 10,705`, `n+ = 219`); d
 
 ## Step 4: Median Beats & Feature Extraction (`src/features_ecg.py`)
 
-- **Pipeline (`187.3s`, `71.4 ecg/s`, 8 workers):** RR filter (`±20%`), `±20 ms` QRS cross-correlation alignment on 8 independent leads (`I, II, V1–V6`), `r ≥ 0.70` beat rejection → `12 × 476` median beat (`[-350, +600 ms]`, R-peak at index `175`, `float32 µV`). Pre-P baseline is primary; PR-segment baseline (`[QRS_on−30, QRS_on−10 ms]`) is stored alongside for sensitivity. Global QRS uses 8-lead spatial velocity; global `[P_on, P_off]` uses 4-lead RMS (`I, II, V1, V2`), rebuilt after pre-P baseline refinement with elbow fallback, biphasic guard, and capped V1 tail recovery. `neurokit2.ecg_delineate(..., method='dwt')` runs on 5× smoothly tiled beats in `II, V1, V5`, with QT anchored to global `QRS_on` (single-lead DWT `R_onset` drifted into PR on some records).
-- **Coverage (initial v0.3.0 run):** `beat_ok = 13,377` (`100%`), `p_wave_valid = 13,340` (`99.72%`, `269/269` `LAO/LAE+` kept; `p_disp_valid = 13,285`), `qrs_valid = 13,371` (`99.96%`), `qt_valid = 13,354` global (`13,167` II, `13,191` V5). Single-lead DWT succeeded on `12,676` II (`94.76%`), `13,026` V5 (`97.38%`), and `8,972` V1 (`67.07%`), confirming why V1 needs the global P-window.
+- **Pipeline (`202.9s`, `~65.9 ecg/s`, 8 workers):** RR filter (`±20%`), `±20 ms` QRS cross-correlation alignment on 8 independent leads (`I, II, V1–V6`), `r ≥ 0.70` beat rejection → `12 × 476` median beat (`[-350, +600 ms]`, R-peak at index `175`, `float32 µV`). Pre-P baseline is primary; PR-segment baseline (`[QRS_on−30, QRS_on−10 ms]`) is stored alongside for sensitivity. Global QRS uses 8-lead spatial velocity; global `[P_on, P_off]` uses 4-lead RMS (`I, II, V1, V2`), rebuilt after pre-P baseline refinement with elbow fallback, biphasic guard, and capped V1 tail recovery. `neurokit2.ecg_delineate(..., method='dwt')` runs on 5× smoothly tiled beats in `II, V1, V5`, with QT anchored to global `QRS_on` (single-lead DWT `R_onset` drifted into PR on some records).
+- **Coverage (post-patch `p_wave_valid`, `qt_valid`, and DWT synced to `artifacts/features_audit.json`; `*` = initial `v0.3.0` run):** `beat_ok = 13,377` (`100%`), `p_wave_valid = 13,348` (`99.78%`; `13,340*`, `269/269` `LAO/LAE+` kept; `p_disp_valid = 13,285*`), `qrs_valid = 13,371*` (`99.96%`), `qt_valid = 13,356` global (`13,354*`; `13,167*` II, `13,191*` V5). Single-lead DWT succeeded on `12,685` II (`94.83%`), `13,027` V5 (`97.38%`), and `8,965` V1 (`67.02%`), confirming why V1 needs the global P-window.
 - **200-record calibration fixes:** Rebuilding `p_env` post-baseline removed PR-wall sticking (`p_macruz_index` valid `125 → 196/199`, `p_dur_global_ms` median `134 → 106 ms`); relaxing terminal V1 tail matching cleared false zeros (`p25` PTFV1 `0 → 822 µV·ms`); anchoring DWT QT to global `QRS_on` cut `qtc_hodges_II_dwt_ms` `p95` from `503.9 → 450.8 ms`.
 
 | Feature | `n_valid` | `p50 [p25–p75]` | `p95` | Notes |
 |---|---:|---:|---:|---|
 | `beat_resid_uv_V1` (µV) | 13,377 | `7.96 [6.71–9.73]` | `14.45` | Atrial-zone residual noise |
-| `ptfv1_classic_uv_ms` (pre-P) | 13,348 | `3357.2` `[1714.3–5354.7*]` | `9825.4*` | `≥4000`: `5,379` (`40.30%`); `≥5000`: `3,793` (`28.42%`); `0`: `444*` |
-| `ptfv1_classic_prbase_uv_ms` | 13,340* | `2800.8 [1145.9–5143.8]*` | `10068.5*` | `≥4000`: `4,695` (`35.19%`)* |
+| `ptfv1_classic_uv_ms` (pre-P) | 13,348 | `3357.2 [1722.8–5342.2]` | `9607.8` | `≥4000`: `5,379` (`40.30%`); `≥5000`: `3,793` (`28.42%`); `0`: `445` |
+| `ptfv1_classic_prbase_uv_ms` | 13,348 | `2797.0 [1140.2–5091.0]` | `9784.3` | `≥4000`: `4,689` (`35.13%`) |
 | `ptfv1_area_uv_ms` (µV·ms) | 13,340* | `2089.2 [1145.1–3148.9]*` | `5345.7*` | Trapezoidal negative integral |
-| `p_dur_global_ms` / `p_dur_II_dwt_ms` | 13,340* / 12,990* | `102.0` `[94–124*]` / `114 [102–124]*` | `154*` / `143*` | `p_macruz`: `1.96`; `p_disp`: `52.0 ms` |
-| `pr_interval_ms` / `qrs_dur_ms` | 13,335* / 13,377 | `162 [146–180]*` / `92 [86–102]*` | `210*` / `138*` | QRS `p95` includes BBB |
+| `p_dur_global_ms` / `p_dur_II_dwt_ms` | 13,348 / 12,990* | `102.0 [90.0–118.0]` / `114 [102–124]*` | `146.0` / `143*` | `p_macruz`: `1.96`; `p_disp`: `52.0 ms` |
+| `pr_interval_ms` / `qrs_dur_ms` | 13,343 / 13,377 | `156.0 [140.0–174.0]` / `92 [86–102]*` | `206.0` / `138*` | QRS `p95` includes BBB |
 | `qtc_hodges_ms` (`II` / `V5` / `II_dwt`) | 13,354* | `388.7 [375.0–404.2]*` | `435.8*` | `II`: `389.2`; `V5`: `387.8`; `II_dwt`: `400.2`; `Bazett`: `400.1`* |
 | `sokolow_lyon_uv` (`cornell` / `peguero`) | 13,377 | `2123.5 [1666.7–2656.1]*` | `3697.6*` | `cornell`: `1400.5`; `peguero`: `1790.3`* |
 
-*`*` = initial `v0.3.0` snapshot values (`p_wave_valid = 13,340`, `qt_valid = 13,354`), retained where not reprinted post-patch. Post-patch values synced directly from `data/processed/features_self.parquet` after Step 5 fixes (`Pass 0` R-peak re-centering + `thr_p_on: 0.08 → 0.12`): `p_wave_valid = 13,348`, `qt_valid = 13,356`, `ptfv1_classic_uv_ms` (`n = 13,348`, median `3357.2 µV·ms`, `≥4000`: `5,379` [`40.30%`], `≥5000`: `3,793` [`28.42%`]), `p_dur_global_ms` median `102.0 ms`, `p_macruz_index` median `1.96`, and `p_wave_dispersion_ms` median `52.0 ms`. Unadjusted `v0.3.0` median `ptfv1_classic_uv_ms` was `3301.6` (`LAO/LAE=0`) vs. `7446.8 µV·ms` (`LAO/LAE=1`, `~2.26×`); not adjusted for age, sex, or LVH.*
+*`*` = initial `v0.3.0` snapshot values (`p_wave_valid = 13,340`, `qt_valid = 13,354`), retained where not reprinted post-patch. Post-patch values synced directly from `artifacts/features_summary.csv`, `artifacts/features_audit.json`, and `data/processed/features_self.parquet` after Step 5 fixes (`Pass 0` R-peak re-centering + `thr_p_on: 0.08 → 0.12`): `p_wave_valid = 13,348`, `qt_valid = 13,356`, `ptfv1_classic_uv_ms` (`n = 13,348`, `3357.2 [1722.8–5342.2]`, `p95 = 9607.8`, `≥4000`: `5,379` [`40.30%`], `≥5000`: `3,793` [`28.42%`], `0`: `445`), `ptfv1_classic_prbase_uv_ms` (`n = 13,348`, `2797.0 [1140.2–5091.0]`, `p95 = 9784.3`, `≥4000`: `4,689` [`35.13%`]), `p_dur_global_ms` (`n = 13,348`, `102.0 [90.0–118.0]`, `p95 = 146.0 ms`), `pr_interval_ms` (`n = 13,343`, `156.0 [140.0–174.0]`, `p95 = 206.0 ms`), `p_macruz_index` median `1.96`, and `p_wave_dispersion_ms` median `52.0 ms`. Post-patch unadjusted median `ptfv1_classic_uv_ms` was `3310.0` (`LAO/LAE=0`) vs. `7469.4 µV·ms` (`LAO/LAE=1`, `~2.26×`); not adjusted for age, sex, or LVH.*
 
 ## Step 5: PTB-XL+ Agreement, Outlier Audit & Track B (`src/agreement.py`)
 
@@ -221,7 +221,7 @@ Benchmarked five nested feature sets—**FS1** (`PTFV1` continuous + `>4000`/`>5
 |---|---:|---:|---:|---:|---|---|---|---|
 | **`y_primary`** (`219` / `2.05%`) | `0.8130` | `0.8385` | `0.8876` | `0.8928` (`0.202`) | `XGB 0.9028` (`0.202`, `+0.074`, `0.867`) | `Spline 0.9191` (`L2 AP 0.263`, `0.890`) | `+0.0163` (`p=8.3e-3`) | `+0.0100` (`p=0.060`, NS) |
 | **`y_aux_lvh`** (`769` / `7.18%`) | `0.6660` | `0.7060` | `0.7383` | `0.9314` (`0.603`) | **`XGB/LGB/Cat 0.9396`** (`XGB AP 0.672`, `+0.029`, `0.944`; `MLP F9 0.948`) | `Cat 0.9133` (`XGB AP 0.605`, `0.895`) | **`-0.0263`** (`p=3.3e-11`)* | **`+0.0083`** (`p=6.3e-6`) |
-| **`y_aux_mi`** (`1,789` / `16.71%`) | `0.6287` | `0.6993` | `0.7225` | `0.7611` (`0.353`) | **`XGB 0.8075`** (`Cat 0.8073`, `AP 0.461`, `+0.069`, `0.826`) | `LGB 0.8127` (`XGB AP 0.521`, `0.828`) | `+0.0052` (`p=0.229`, NS) | **`+0.0465`** (`p=1.2e-39`) |
+| **`y_aux_mi`** (`1,789` / `16.71%`) | `0.6287` | `0.6993` | `0.7225` | `0.7611` (`0.353`) | **`XGB 0.8075`** (`AP 0.458`, `+0.077`, `0.821`; `Cat 0.8073`, `AP 0.461`, `+0.069`, `0.826`) | `LGB 0.8127` (`XGB AP 0.521`, `0.828`) | `+0.0052` (`p=0.229`, NS) | **`+0.0465`** (`p=1.2e-39`) |
 
 *Key cross-target takeaways: (1) Sample-size vs. capacity scaling behaved cleanly—linear/spline matched trees on `y_primary` (`219` pos), trees won significantly on `y_aux_lvh` (`769` pos, `+0.0083`), and trees + MLP surged by `+0.043–0.047 AUROC` / `+0.105 AUPRC` on `y_aux_mi` (`1,789` pos). (2) Only `1/66` models tripped `overfit_flag` (`y_aux_mi | FS4 | LightGBM`, `Gap = +0.0824`), and `Simple Blend` was rejected on all 3 targets. (3) `*` On `y_aux_lvh`, Track A's `+0.0263` lead over `FS5` was largely driven by `FS5`'s `S_Amp_V1`-only `Sokolow-Lyon` missing `QS` complexes in V1 (`Q_Amp_V1`), plus `Peguero`/`Tp-e` being Track A-only. (4) Both `FS4` (`0.8075`) and `FS5` (`0.8127`, `p = 0.229`) plateau on `y_aux_mi` because tabular intervals/voltages omit 12-lead Q/ST/T morphology—motivating Step 8 waveform models alongside closing the `0.0163 AUROC` (`0.060 AUPRC`) gap on `y_primary`.*
 
@@ -350,7 +350,7 @@ Unlocked **Fold 10 (`N = 1,352` ECGs, `1,242` patients; `y_primary = 23`, `y_aux
 ├── configs/config.yaml          # Central locked configuration
 ├── src/                         # Steps 1–9 pipeline modules
 ├── scripts/                     # make_figures.py, make_one_pager.py
-├── artifacts/                   # Tracked CSV/JSON audits, DeLong, SHAP, unlock log
+├── artifacts/                     # Tracked CSV/JSON audits, DeLong, SHAP, unlock log
 ├── figures/                     # fig1–fig3 (300 DPI PNG + SVG) & diagnostic figures
 └── reports/one_pager.pdf        # 1-page A4 executive summary (Persian + English labels)
 ```
@@ -359,7 +359,7 @@ Unlocked **Fold 10 (`N = 1,352` ECGs, `1,242` patients; `y_primary = 23`, `y_aux
 
 ```bash
 # Place PTB-XL in data/raw/ptbxl/ and PTB-XL+ in data/raw/ptbxl_plus/
-pip install -r requirements.txt
+pip install -r requirements.txt  # If requirements.txt pins a +cuXXX PyTorch wheel (e.g., +cu132), pass --extra-index-url for the matching PyTorch CUDA wheel index or install torch without the +cuXXX suffix
 python src/cohort.py --config configs/config.yaml
 python src/preprocess.py --config configs/config.yaml
 python src/features_ecg.py --config configs/config.yaml
